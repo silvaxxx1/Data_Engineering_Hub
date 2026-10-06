@@ -207,7 +207,7 @@ For DBeaver on any OS: https://dbeaver.io/download/
 1. Open DBeaver
 2. Click **New Database Connection** (top-left)
 3. Choose **PostgreSQL** → Next
-4. Host: `localhost`, Port: `5432`, Database: `postgres`
+4. Host: `localhost`, Port: `5433`, Database: `postgres`
 5. Username: `postgres`
 6. Password: the one you set above (native) or passed to Docker
 7. Check **"Show all databases"**
@@ -352,6 +352,5 @@ Each step assumes this foundation.
 
 ## ➡️ Next
 
-**`2_Database_Tree_and_Objects.md`** — the hierarchy you just saw
-expanded. What a "database object" is, what lives where, and how to
-think about navigating a database like a pro.
+**`2_CRUD_Operations.md`** — how to read, insert, update, and delete data.
+The four operations you'll use every single day.
