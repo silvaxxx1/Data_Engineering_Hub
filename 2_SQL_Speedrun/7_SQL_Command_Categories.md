@@ -11,7 +11,7 @@
 Every SQL command you'll ever write falls into **one of four categories**:
 
 | Category | Full Name | What It Controls |
-|:---|:---|:---|
+|:---|:---|:---|ecommerce.customers
 | **DDL** | Data Definition Language | The **structure** of the database |
 | **DML** | Data Manipulation Language | The **data** inside tables |
 | **DCL** | Data Control Language | **Permissions** and access |
