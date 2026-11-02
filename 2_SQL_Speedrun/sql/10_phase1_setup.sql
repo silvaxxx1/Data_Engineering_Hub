@@ -1,4 +1,3 @@
-
 -- ============================================================
 -- 10 — Phase 1 Setup: Bookstore Practice Database
 -- A richer dataset for exercises
@@ -23,7 +22,7 @@ CREATE TABLE IF NOT EXISTS bookstore.authors (
     first_name  VARCHAR(50) NOT NULL,
     last_name   VARCHAR(50) NOT NULL,
     country     VARCHAR(50),
-    birth_year  INT CHECK (birth_year BETWEEN 1800 AND 2020),
+    birth_year  INT CHECK (birth_year BETWEEN 1600 AND 2020),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -34,7 +33,7 @@ CREATE TABLE IF NOT EXISTS bookstore.books (
     author_id     INT REFERENCES bookstore.authors(author_id),
     genre         VARCHAR(50),
     price         NUMERIC(8,2) CHECK (price >= 0),
-    published_year INT CHECK (published_year BETWEEN 1800 AND 2025),
+    published_year INT CHECK (published_year BETWEEN 1600 AND 2025),
     in_stock      BOOLEAN DEFAULT TRUE,
     stock_count   INT DEFAULT 0 CHECK (stock_count >= 0),
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
