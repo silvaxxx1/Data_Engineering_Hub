@@ -34,11 +34,26 @@ The difference is where the intermediate result waits.
 
 If data doesn't fit in memory during a step, Spark writes the overflow to disk. The job usually survives, but slows down. Shuffles still write to disk too.
 
+Why it matters: many machine learning algorithms pass over the same data again and again. With MapReduce each pass goes back to disk.
+
 ### Storage is separate
 
 Spark doesn't store your data. It reads from and writes to HDFS, cloud storage such as AWS S3, databases, and file formats such as Parquet, CSV and JSON.
 
 ### The ecosystem
+
+```mermaid
+flowchart TB
+    P[PySpark: your code] --> SQL[Spark SQL and DataFrames]
+    P --> SS[Structured Streaming]
+    P --> ML[MLlib]
+    SQL --> CORE[Spark Core]
+    SS --> CORE
+    ML --> CORE
+    CORE --> DATA[(HDFS, S3, files, databases)]
+```
+
+Libraries sit on one engine, and the data stays outside it.
 
 | Library | For |
 |:--|:--|
@@ -103,4 +118,4 @@ In-memory processing · disk spill · Spark SQL · MLlib · PySpark
 
 ## ➡️ Next
 
-`4_RDDs_and_Laziness.md`: what happens under a DataFrame, with your first notebook.
+`04_RDDs_and_Laziness.md`: what happens under a DataFrame, with your first notebook.

@@ -6,6 +6,10 @@
 
 ## 📖 Core Concept
 
+### Why your usual tools struggle
+
+pandas, NumPy and scikit-learn are mainly built for **one machine** and expect the data to fit in its memory. A crash partway through also loses the work in progress.
+
 ### When is it "big"?
 
 | Data size | Sensible choice |
@@ -23,7 +27,21 @@ These are rough lines. What matters is your machine and your deadline.
 
 One node coordinates (the **master**; Spark calls its coordinating program the **driver**). The **workers** do the processing. If a worker fails, its work moves to another.
 
+```mermaid
+flowchart TB
+    D[Driver: plans and assigns] --> W1[Worker 1]
+    D --> W2[Worker 2]
+    D --> W3[Worker 3]
+    W1 -.->|results| D
+    W2 -.->|results| D
+    W3 -.->|results| D
+```
+
+One machine coordinates, the others do the work.
+
 ### HDFS: storing the data
+
+Hadoop has two core parts: one stores the data, the other processes it. The machines that hold blocks are called **data nodes**.
 
 The Hadoop Distributed File System cuts a file into **blocks** (128 MB by default) and keeps copies of each on different nodes (3 by default).
 
@@ -52,6 +70,21 @@ Each block has three copies, so losing any one node loses no data.
 The idea is to send the code to the data, because moving code is far cheaper than moving terabytes.
 
 > In Hadoop 1, a *JobTracker* assigned work to *TaskTrackers*. Since Hadoop 2, **YARN** does the resource management.
+
+```mermaid
+flowchart LR
+    B1["spark is"] --> M1["map: (spark,1) (is,1)"]
+    B2["spark runs"] --> M2["map: (spark,1) (runs,1)"]
+    M1 --> K1["spark: 1, 1"]
+    M2 --> K1
+    M1 --> K2["is: 1"]
+    M2 --> K3["runs: 1"]
+    K1 --> R1["spark = 2"]
+    K2 --> R2["is = 1"]
+    K3 --> R3["runs = 1"]
+```
+
+The crossing arrows are the shuffle: both `spark` pairs have to meet in one place.
 
 ## 🔍 Example
 
@@ -101,4 +134,4 @@ Cluster · node · driver · worker · block · replication · map · shuffle ·
 
 ## ➡️ Next
 
-`3_Spark_Overview.md`: why Spark replaced MapReduce for most work.
+`03_Spark_Overview.md`: why Spark replaced MapReduce for most work.

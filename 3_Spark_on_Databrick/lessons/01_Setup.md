@@ -13,6 +13,15 @@ Your code talks to a **SparkSession**, and Spark does the work on whatever compu
 | `spark` variable | Already created | You create it |
 | Use it for | Most lessons | RDDs and the Spark UI |
 
+```mermaid
+flowchart LR
+    C[Your DataFrame code] --> S[SparkSession]
+    S --> D[Databricks serverless]
+    S --> L[Your own machine]
+```
+
+Same code, two places to run it.
+
 ## 🔍 Example
 
 ### A. Databricks Free Edition
@@ -86,4 +95,4 @@ SparkSession · serverless compute · volume
 
 ## ➡️ Next
 
-`2_Big_Data_and_Hadoop.md`: why one machine stops being enough.
+`02_Big_Data_and_Hadoop.md`: why one machine stops being enough.

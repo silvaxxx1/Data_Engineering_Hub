@@ -42,15 +42,15 @@ Read in order. Each `.md` points to its own headed section in a notebook in `not
 
 | # | Lesson | Notebook | Status |
 |:--|:---|:---|:---|
-| 1 | `1_Setup.md` | *(inline only)* | ⏳ |
-| 2 | `2_Big_Data_and_Hadoop.md` | *(inline only)* | ⏳ |
-| 3 | `3_Spark_Overview.md` | *(inline only)* | ⏳ |
-| 4 | `4_RDDs_and_Laziness.md` | `01_rdds_local.ipynb` | ⏳ |
-| 5 | `5_SparkSession_and_Rows.md` | `02_dataframe_basics.ipynb` | ⏳ |
-| 6 | `6_Creating_DataFrames_and_Schemas.md` | *(same notebook)* | ⏳ |
-| 7 | `7_Reading_and_Writing.md` | `03_read_write_inspect.ipynb` | ⏳ |
-| 8 | `8_Inspecting_DataFrames.md` | *(same notebook)* | ⏳ |
-| 9 | `9_Column_Operations.md` | `04_columns_conditions.ipynb` | ⏳ |
+| 1 | `01_Setup.md` | *(inline only)* | ⏳ |
+| 2 | `02_Big_Data_and_Hadoop.md` | *(inline only)* | ⏳ |
+| 3 | `03_Spark_Overview.md` | *(inline only)* | ⏳ |
+| 4 | `04_RDDs_and_Laziness.md` | `01_rdds_local.ipynb` | ⏳ |
+| 5 | `05_SparkSession_and_Rows.md` | `02_dataframe_basics.ipynb` | ⏳ |
+| 6 | `06_Creating_DataFrames_and_Schemas.md` | *(same notebook)* | ⏳ |
+| 7 | `07_Reading_and_Writing.md` | `03_read_write_inspect.ipynb` | ⏳ |
+| 8 | `08_Inspecting_DataFrames.md` | *(same notebook)* | ⏳ |
+| 9 | `09_Column_Operations.md` | `04_columns_conditions.ipynb` | ⏳ |
 | 10 | `10_Conditions_and_Strings.md` | *(same notebook)* | ⏳ |
 | 11 | `11_Filtering_and_Sorting.md` | `05_filter_and_clean.ipynb` | ⏳ |
 | 12 | `12_Duplicates_and_Missing_Data.md` | *(same notebook)* | ⏳ |
