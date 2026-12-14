@@ -84,39 +84,3 @@ Data_Eng/
 ## 📄 License
 
 MIT License – Feel free to use these notes for your own learning!
-```
-
----
-
-## 📋 Deploy Steps
-
-1. Open `Data_Eng/README.md`
-2. Select all (Ctrl+A) + delete
-3. Paste the block above
-4. Save
-
----
-
-## 🎉 What You Now Have
-
-| File | Status |
-|---|---|
-| `Data_Eng/README.md` | ✅ Updated — journey index |
-| `5_ClickHouse/README.md` | ✅ Complete — 14 lessons + 8 SQL scripts |
-| `2_SQL_Speedrun/README.md` | ✅ (existing) |
-| `3_Spark/README.md` | ✅ (existing) |
-| `4_dbt/README.md` | ⏳ placeholder |
-
-> 🟢 **Repo-level documentation is now consistent.** The journey README accurately reflects that you work in parallel, and Module 5 (ClickHouse) is properly listed as complete.
-
----
-
-## 🚀 What's Next?
-
-Options:
-- **"commit"** — draft a commit message for the ClickHouse module + README updates
-- **"module 6 plan"** — sketch Module 6 (Orchestration / Airflow) when you're ready
-- **"continue sql"** — go back to `2_SQL_Speedrun` (still in progress)
-- **"continue spark"** — continue `3_Spark`
-
-Which one? 🚀
