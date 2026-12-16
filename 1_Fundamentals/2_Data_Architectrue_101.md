@@ -75,19 +75,21 @@ Data architecture is divided into two complementary sides:
 
 ### The Relationship
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    DATA ARCHITECTURE                       │
-├──────────────────────────────┬──────────────────────────────┤
-│   OPERATIONAL ARCHITECTURE   │    TECHNICAL ARCHITECTURE   │
-│   (Business Needs)           │    (Technology Integration)  │
-│                              │                              │
-│   • WHAT we need to achieve  │    • HOW we will achieve it  │
-│   • Business goals           │    • Tools & technologies   │
-│   • Stakeholder requirements │    • Data flow design        │
-│   • Business impact          │    • Scalability planning    │
-│                              │    • Security & governance   │
-└──────────────────────────────┴──────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph O["Operational architecture: WHAT and WHY"]
+        o1["Business goals"]
+        o2["Stakeholder requirements"]
+        o3["Business impact"]
+    end
+    subgraph T["Technical architecture: HOW"]
+        t1["Tools and technologies"]
+        t2["Data flow design"]
+        t3["Scalability, security, governance"]
+    end
+    o1 --> t1
+    o2 --> t2
+    o3 --> t3
 ```
 
 ---
@@ -167,7 +169,8 @@ Technical architecture is the "how" of the equation—the specific technologies 
 - Integration with existing systems
 
 **Example Decision Tree:**
-```
+
+```text
 Do you have structured data with <100GB volume?
     → Use PostgreSQL or a simple warehouse
 Do you have billions of rows and complex analytics?
@@ -203,7 +206,8 @@ Do you need real-time processing?
 - Incident reporting
 
 **Example:**
-```
+
+```text
 Instead of checking daily if your pipeline ran:
     → Set up Apache Airflow to schedule and monitor
     → Configure Slack/email alerts for failures
@@ -365,52 +369,15 @@ Let's bring everything together with a real-world example.
 
 **The final architecture might look like this:**
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      DATA SOURCES                          │
-├───────────┬───────────┬───────────┬───────────┬───────────┤
-│ Websites  │  Mobile   │  IoT      │  Logs     │  Vendors  │
-│  / Apps   │           │  Devices  │           │           │
-└───────────┴───────────┴───────────┴───────────┴───────────┘
-                         │
-                         ▼
-              ┌─────────────────┐
-              │   INGESTION     │  ← Apache Kafka / Kinesis
-              │   (Real-time)   │
-              └────────┬────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │   DATA LAKE     │  ← Amazon S3 / GCS
-              │   (Raw Data)    │
-              └────────┬────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │  TRANSFORM      │  ← Apache Spark / AWS Glue
-              │  (Clean/Enrich) │
-              └────────┬────────┘
-                       │
-                       ▼
-              ┌─────────────────┐
-              │  DATA WAREHOUSE │  ← Snowflake / BigQuery
-              │  (Structured)   │
-              └────────┬────────┘
-                       │
-         ┌─────────────┼─────────────┐
-         ▼             ▼             ▼
-┌─────────────────┐ ┌─────────────┐ ┌─────────────────┐
-│  BI/Dashboards  │ │  ML Models  │ │   Ad-Hoc Query  │
-│  (Tableau, BI)  │ │ (TensorFlow)│ │   (Athena/SQL)  │
-└─────────────────┘ └─────────────┘ └─────────────────┘
-         │             │             │
-         └─────────────┼─────────────┘
-                       ▼
-              ┌─────────────────┐
-              │   USERS         │
-              │  (Analysts,     │
-              │   Business)     │
-              └─────────────────┘
+```mermaid
+flowchart TB
+    SRC["Sources: web, mobile, IoT, logs, vendors"] --> ING["Ingestion<br/>Kafka or Kinesis"]
+    ING --> LAKE["Data lake<br/>S3 or GCS"]
+    LAKE --> TR["Transform<br/>Spark or Glue"]
+    TR --> WH["Warehouse<br/>Snowflake or BigQuery"]
+    WH --> BI["BI dashboards"]
+    WH --> ML["ML models"]
+    WH --> ADH["Ad hoc queries"]
 ```
 
 ---
@@ -430,18 +397,14 @@ Let's bring everything together with a real-world example.
 
 ### The Architecture Mindset
 
-```
-1. Start with Business Goals
-   ↓
-2. Define Operational Requirements (WHAT)
-   ↓
-3. Design Technical Architecture (HOW)
-   ↓
-4. Choose Technologies Based on Requirements
-   ↓
-5. Build, Test, Iterate
-   ↓
-6. Monitor and Evolve
+```mermaid
+flowchart TB
+    A["1. Start with business goals"] --> B["2. Define operational requirements (WHAT)"]
+    B --> C["3. Design technical architecture (HOW)"]
+    C --> D["4. Choose technologies from the requirements"]
+    D --> E["5. Build, test, iterate"]
+    E --> F["6. Monitor and evolve"]
+    F -.-> A
 ```
 
 ### Common Mistakes to Avoid
@@ -470,6 +433,5 @@ Let's bring everything together with a real-world example.
 | **Orchestration** | Schedule workflows | Airflow, Prefect, Dagster | Dependency management |
 
 ---
-
 
 *End of Part 2: Data Architecture 101*

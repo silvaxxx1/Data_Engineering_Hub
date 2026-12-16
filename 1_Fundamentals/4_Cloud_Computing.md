@@ -23,19 +23,14 @@ Cloud computing has revolutionized data engineering by providing on-demand acces
 
 Before cloud computing, companies had to build and maintain their own data centers:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 ON-PREMISE DATA CENTER                     │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│   ❌ High upfront costs (hardware, networking, cooling)    │
-│   ❌ Manual maintenance and upgrades                       │
-│   ❌ Power outages and hardware failures                   │
-│   ❌ Difficult to scale quickly                            │
-│   ❌ Disaster recovery challenges                          │
-│   ❌ Need to run 24/7 even for small workloads             │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    O["On-premise data center"] --> a["High upfront cost"]
+    O --> b["Manual maintenance and upgrades"]
+    O --> c["Outages and hardware failures"]
+    O --> d["Slow to scale"]
+    O --> e["Hard disaster recovery"]
+    O --> f["Runs 24/7 even for small jobs"]
 ```
 
 ### The Cloud Advantage
@@ -204,20 +199,14 @@ Dream11, India's leading fantasy sports platform, built their data architecture 
 
 Data comes from multiple sources:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      DATA SOURCES                          │
-├───────────┬───────────┬───────────┬───────────┬───────────┤
-│  Android  │   iOS     │   Web     │  MySQL   │ Cassandra │
-│   App     │   App     │  Dream11  │  (RDBMS) │  (NoSQL)  │
-│           │           │   .com    │          │           │
-└───────────┴───────────┴───────────┴───────────┴───────────┘
-                         │
-                         ▼
-              ┌─────────────────┐
-              │   APACHE KAFKA  │  ← Real-time streaming ingestion
-              │   (Producers)   │
-              └─────────────────┘
+```mermaid
+flowchart LR
+    A["Android app"] --> K
+    B["iOS app"] --> K
+    W["Web"] --> K
+    M["MySQL"] --> K
+    C["Cassandra"] --> K
+    K["Apache Kafka<br/>real-time streaming ingestion"]
 ```
 
 ### Ingestion Layer
@@ -230,17 +219,14 @@ Data comes from multiple sources:
 
 **Amazon S3** serves as the data lake:
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    AMAZON S3 (DATA LAKE)                   │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │   Raw    │  │  Parquet │  │   JSON   │  │   CSV    │  │
-│  │   Data   │  │   Files  │  │   Files  │  │   Files  │  │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph S3["Amazon S3 data lake"]
+        r["Raw data"]
+        p["Parquet"]
+        j["JSON"]
+        c["CSV"]
+    end
 ```
 
 ### Processing & Transformation Layer
@@ -249,23 +235,16 @@ Data comes from multiple sources:
 
 #### 1. Batch Pipeline
 
-```
-┌─────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   S3 Data   │ ──► │  Apache Spark   │ ──► │   Amazon        │
-│   (Data     │     │  (ETL on EMR)   │     │   Redshift      │
-│    Lake)    │     │                 │     │   (Data         │
-└─────────────┘     └─────────────────┘     │   Warehouse)    │
-                                            └─────────────────┘
+```mermaid
+flowchart LR
+    S["S3 data lake"] --> P["Apache Spark<br/>ETL on EMR"] --> R["Amazon Redshift<br/>data warehouse"]
 ```
 
 #### 2. Real-time Pipeline
 
-```
-┌─────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│   Apache    │ ──► │   Apache Flink  │ ──► │  Elasticsearch  │
-│   Kafka     │     │   (Streaming)   │     │  / Real-time    │
-│             │     │                 │     │  Analysis       │
-└─────────────┘     └─────────────────┘     └─────────────────┘
+```mermaid
+flowchart LR
+    K["Apache Kafka"] --> F["Apache Flink<br/>streaming"] --> E["Elasticsearch<br/>real-time analysis"]
 ```
 
 ### Serving Layer
@@ -274,32 +253,16 @@ Data comes from multiple sources:
 
 #### 1. Structured Data (Redshift)
 
-```
-┌─────────────────┐
-│   Redshift      │
-│   (Structured)  │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│   Looker / BI   │  ← Business dashboards
-│   Tools         │
-└─────────────────┘
+```mermaid
+flowchart LR
+    R["Redshift<br/>structured data"] --> L["Looker and BI tools<br/>business dashboards"]
 ```
 
 #### 2. Raw Data (Ad Hoc Analysis)
 
-```
-┌─────────────────┐
-│   Amazon Athena │  ← Serverless query engine
-│   (Ad Hoc)      │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│   Jupyter       │  ← Data Science / ML
-│   Notebooks     │
-└─────────────────┘
+```mermaid
+flowchart LR
+    A["Amazon Athena<br/>serverless ad hoc queries"] --> J["Jupyter notebooks<br/>data science and ML"]
 ```
 
 ### Dream11 Architecture Summary
@@ -333,39 +296,20 @@ Google Cloud Platform (GCP) provides similar services with their own branding:
 | **S3** | Cloud Storage |
 | **Redshift** | BigQuery |
 | **EMR** | DataProc |
-| **Glue** | Dataflow / DataPrep |
+| **Glue** | Dataflow / Data Fusion |
 | **Lambda** | Cloud Functions |
 | **RDS** | Cloud SQL |
 | **Kinesis** | Pub/Sub |
-| **Kafka** | Pub/Sub (managed) |
+| **Kafka** | Managed Service for Apache Kafka (Pub/Sub is the native alternative) |
 
 ### GCP Data Engineering Architecture
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    GCP DATA PIPELINE                        │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────┐    ┌─────────────┐    ┌─────────────────┐    │
-│  │  Cloud   │ ──►│   Pub/Sub   │ ──►│    Dataflow     │    │
-│  │ Storage  │    │  (Ingest)   │    │  (Processing)   │    │
-│  │ (Data    │    │             │    │                 │    │
-│  │  Lake)   │    └─────────────┘    └────────┬────────┘    │
-│  └─────────┘                                  │             │
-│                                                ▼             │
-│                        ┌─────────────────────────────────┐  │
-│                        │         BigQuery               │  │
-│                        │      (Data Warehouse)          │  │
-│                        └─────────────────────────────────┘  │
-│                                                │             │
-│                              ┌─────────────────┼───────────┐ │
-│                              ▼                 ▼           ▼ │
-│                      ┌─────────────┐ ┌─────────────┐ ┌─────────┐│
-│                      │   Looker    │ │  Jupyter    │ │  Apps   ││
-│                      │   (BI)      │ │ (Data Sci)  │ │         ││
-│                      └─────────────┘ └─────────────┘ └─────────┘│
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    CS["Cloud Storage<br/>data lake"] --> PS["Pub/Sub<br/>ingest"] --> DF["Dataflow<br/>processing"] --> BQ["BigQuery<br/>data warehouse"]
+    BQ --> L["Looker (BI)"]
+    BQ --> J["Jupyter (data science)"]
+    BQ --> A["Apps"]
 ```
 
 ### BigQuery: GCP's Data Warehouse
@@ -395,7 +339,7 @@ Microsoft Azure offers strong data engineering services, especially for enterpri
 | **RDS** | SQL Database |
 | **Kinesis** | Event Hubs |
 | **Kafka** | Event Hubs (with Kafka support) |
-| **Databricks** | Azure Databricks (fully integrated) |
+| **Spark platform** | Azure Databricks |
 
 ### Key Azure Services for Data Engineering
 
@@ -405,35 +349,16 @@ Microsoft Azure offers strong data engineering services, especially for enterpri
 | **Azure Data Factory** | ETL and orchestration |
 | **Azure Synapse Analytics** | Unified data warehouse and analytics |
 | **Azure Data Lake Storage (ADLS)** | Scalable data lake storage |
-| **Microsoft Fabric** | All-in-one data platform (newest offering) |
+| **Microsoft Fabric** | All-in-one data platform; Microsoft's stated direction, with Synapse still supported |
 
 ### Azure Data Engineering Architecture Example
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                   AZURE DATA PIPELINE                       │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────┐    ┌─────────────┐    ┌─────────────────┐    │
-│  │  ADLS   │ ──►│   Data      │ ──►│   Databricks    │    │
-│  │  (Data  │    │   Factory   │    │  (Processing)   │    │
-│  │  Lake)  │    │  (ETL)      │    │                 │    │
-│  └─────────┘    └─────────────┘    └────────┬────────┘    │
-│                                                │             │
-│                                                ▼             │
-│                        ┌─────────────────────────────────┐  │
-│                        │    Synapse Analytics            │  │
-│                        │      (Data Warehouse)           │  │
-│                        └─────────────────────────────────┘  │
-│                                                │             │
-│                              ┌─────────────────┼───────────┐ │
-│                              ▼                 ▼           ▼ │
-│                      ┌─────────────┐ ┌─────────────┐ ┌─────────┐│
-│                      │  Power BI   │ │  ML Studio  │ │  Apps   ││
-│                      │  (BI)       │ │  (Data Sci) │ │         ││
-│                      └─────────────┘ └─────────────┘ └─────────┘│
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    L["ADLS<br/>data lake"] --> DF["Data Factory<br/>ETL"] --> DB["Databricks<br/>processing"] --> SY["Synapse Analytics<br/>data warehouse"]
+    SY --> P["Power BI"]
+    SY --> ML["Azure ML"]
+    SY --> A["Apps"]
 ```
 
 ---
@@ -446,18 +371,14 @@ Modern data companies are challenging traditional ETL approaches. They promote *
 
 ### Traditional vs Modern Approach
 
-```
-TRADITIONAL (ETL):
-┌─────────┐     ┌─────────────────┐     ┌─────────────────┐
-│ Extract │ ──► │   Transform     │ ──► │      Load       │
-│ (Sources│     │   (Staging)     │     │   (Warehouse)   │
-└─────────┘     └─────────────────┘     └─────────────────┘
-
-MODERN (ELT):
-┌─────────┐     ┌─────────────────┐     ┌─────────────────┐
-│ Extract │ ──► │      Load       │ ──► │   Transform     │
-│ (Sources│     │   (Warehouse)   │     │   (In Warehouse)│
-└─────────┘     └─────────────────┘     └─────────────────┘
+```mermaid
+flowchart TB
+    subgraph ETL["Traditional: ETL"]
+        e1["Extract<br/>sources"] --> e2["Transform<br/>staging area"] --> e3["Load<br/>warehouse"]
+    end
+    subgraph ELT["Modern: ELT"]
+        l1["Extract<br/>sources"] --> l2["Load<br/>warehouse"] --> l3["Transform<br/>inside the warehouse"]
+    end
 ```
 
 ### Modern Data Stack Components
@@ -469,7 +390,7 @@ MODERN (ELT):
 | **Transformation** | dbt (Data Build Tool) | Transform in warehouse |
 | **Orchestration** | Airflow, Dagster, Prefect | Schedule and manage workflows |
 | **BI/Analytics** | Looker, Tableau, Power BI | Dashboards and reporting |
-| **Reverse ETL** | Hightouch, Census | Send transformed data back to sources |
+| **Reverse ETL** | Hightouch, Census (now part of Fivetran) | Send transformed data back to sources |
 
 ### Key Modern Data Stack Concepts
 
@@ -527,22 +448,20 @@ MODERN (ELT):
 
 You don't have to choose just one cloud provider:
 
+```mermaid
+flowchart LR
+    subgraph AWS
+        s3["S3<br/>data lake"]
+    end
+    subgraph GCP
+        bq["BigQuery<br/>warehouse"]
+    end
+    subgraph Azure
+        dbx["Databricks<br/>processing"]
+    end
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    MULTI-CLOUD APPROACH                     │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│   ┌─────────────┐    ┌─────────────┐    ┌─────────────┐   │
-│   │    AWS      │    │    GCP      │    │   Azure     │   │
-│   ├─────────────┤    ├─────────────┤    ├─────────────┤   │
-│   │  S3 (Data   │    │  BigQuery   │    │ Databricks  │   │
-│   │  Lake)      │    │  (Warehouse)│    │ (Processing)│   │
-│   └─────────────┘    └─────────────┘    └─────────────┘   │
-│                                                             │
-│   Each provider has strengths. Choose the best for each    │
-│   component of your architecture.                          │
-└─────────────────────────────────────────────────────────────┘
-```
+
+Each provider has strengths. Choose the best one for each component, and weigh the cost of moving data between clouds.
 
 
 *End of Part 4: Cloud for Data Engineering*

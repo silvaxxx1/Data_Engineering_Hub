@@ -14,15 +14,9 @@ A **data warehouse** is a centralized repository that stores structured data fro
 
 Data flows from multiple sources into the data warehouse through ETL/ELT pipelines:
 
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────────┐
-│   SOURCES   │ ──► │   ETL/ELT   │ ──► │  DATA WAREHOUSE │
-├─────────────┤     │   PIPELINE  │     │                 │
-│   APIs      │     │             │     │   Structured    │
-│   RDBMS     │     │  Extract    │     │   Queryable     │
-│   Websites  │     │  Transform  │     │   Historical    │
-│   IoT       │     │  Load       │     │                 │
-└─────────────┘     └─────────────┘     └─────────────────┘
+```mermaid
+flowchart LR
+    S["Sources<br/>APIs, RDBMS, websites, IoT"] --> P["ETL or ELT pipeline"] --> W["Data warehouse<br/>structured, queryable, historical"]
 ```
 
 ---
@@ -45,7 +39,7 @@ In ETL, data is:
 - Data is clean before entering the warehouse
 - Better for complex transformations
 
-**Use Case:** Most real-world implementations
+**Use Case:** Data that must be cleaned or masked before it lands, legacy targets, heavy processing outside the warehouse
 
 ### ELT (Extract, Load, Transform)
 
@@ -59,11 +53,11 @@ In ELT, data is:
 - Raw data is always available for reprocessing
 
 **Challenges:**
-- Real-world data is often messy
-- Complex transformations can be difficult in the warehouse
-- Less successful in practice
+- Raw data in the warehouse needs governance and access control
+- Heavy transformations can raise warehouse compute costs
+- Sensitive fields need handling before analysts see them
 
-> **Key Insight:** ETL is more commonly used because real-world data requires significant processing before it can be effectively stored in a data warehouse. ELT is sometimes used for specific use cases where raw data needs to be preserved.
+> **Key Insight:** ETL was the default when warehouse compute was fixed and expensive. With cloud warehouses that scale on demand, ELT is now the common default for analytics, and ETL remains for data that must be cleaned or masked before loading.
 
 ---
 
@@ -118,43 +112,38 @@ Dimension tables store **descriptive information** about the data.
 
 ![Fact and Dimension Tables](./assets/image-10.png)
 
+```mermaid
+erDiagram
+    DIM_PRODUCT ||--o{ FACT_SALES : describes
+    DIM_USER ||--o{ FACT_SALES : describes
+    DIM_DATE ||--o{ FACT_SALES : describes
+    FACT_SALES {
+        int order_id
+        int product_key FK
+        int user_key FK
+        int date_key FK
+        int quantity
+        decimal revenue
+    }
+    DIM_PRODUCT {
+        int product_key PK
+        string name
+        string category
+    }
+    DIM_USER {
+        int user_key PK
+        string name
+        string city
+    }
+    DIM_DATE {
+        int date_key PK
+        int year
+        int month
+        int quarter
+    }
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    DIMENSIONAL MODEL                        │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│   ┌──────────────┐                                         │
-│   │   DIMENSION  │                                         │
-│   │    TABLE     │                                         │
-│   │              │         ┌─────────────────┐             │
-│   │  Product ID  │◄────────│                 │             │
-│   │  Name        │         │    FACT TABLE   │             │
-│   │  Category    │         │                 │             │
-│   └──────────────┘         │  Order ID (PK)  │             │
-│                            │  Product ID (FK)│──┐          │
-│   ┌──────────────┐         │  User ID (FK)   │  │          │
-│   │   DIMENSION  │         │  Date ID (FK)   │  │          │
-│   │    TABLE     │         │  Quantity       │  │          │
-│   │              │         │  Price          │  │          │
-│   │   User ID    │◄────────│  Revenue        │  │          │
-│   │   Name       │         └─────────────────┘  │          │
-│   │   City       │                              │          │
-│   └──────────────┘                              │          │
-│                                                  │          │
-│   ┌──────────────┐                               │          │
-│   │   DIMENSION  │                               │          │
-│   │    TABLE     │                               │          │
-│   │              │         ┌─────────────────┐   │          │
-│   │   Date ID    │◄────────│   DIMENSION     │   │          │
-│   │   Year       │         │    TABLE        │   │          │
-│   │   Month      │         │                 │   │          │
-│   │   Quarter    │         │  Order ID (FK)  │   │          │
-│   └──────────────┘         │  Status         │   │          │
-│                            │  Created Date   │   │          │
-│                            └─────────────────┘   │          │
-│                                                  │          │
-└──────────────────────────────────────────────────┴──────────┘
-```
+
+The fact table holds the numbers. Each dimension holds the descriptions you filter and group by.
 
 ---
 
@@ -342,36 +331,16 @@ A **data mart** is a subset of a data warehouse that focuses on a specific busin
 
 ### How Data Marts Work
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     DATA WAREHOUSE                         │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │ Product  │  │  Order   │  │  User    │  │ Payment  │  │
-│  │ Dimension│  │Dimension │  │Dimension │  │Dimension │  │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  │
-│        │            │            │            │            │
-│        └────────────┼────────────┼────────────┘            │
-│                     │            │                         │
-│                     ▼            ▼                         │
-│          ┌──────────────────────────┐                      │
-│          │       DATA MART          │                      │
-│          │   (Shipping Department)  │                      │
-│          │                          │                      │
-│          │  - Order ID              │                      │
-│          │  - Product Name          │                      │
-│          │  - User Name             │                      │
-│          │  - Shipping Status       │                      │
-│          │  - Delivery Date         │                      │
-│          └──────────────────────────┘                      │
-│                    │                                        │
-│                    ▼                                        │
-│          ┌──────────────────────────┐                      │
-│          │   Shipping Department    │                      │
-│          │   Reports & Dashboards   │                      │
-│          └──────────────────────────┘                      │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph DW["Data warehouse"]
+        a["Product dimension"]
+        b["Order dimension"]
+        c["User dimension"]
+        d["Payment dimension"]
+    end
+    DW --> M["Data mart: shipping<br/>order, product, user, status, delivery date"]
+    M --> R["Shipping reports and dashboards"]
 ```
 
 ### Benefits of Data Marts
@@ -403,34 +372,12 @@ A **data lake** is a storage repository that holds a vast amount of raw data in 
 
 ### Data Lake Workflow
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      DATA LAKE                             │
-├─────────────────────────────────────────────────────────────┤
-│                                                             │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │                   RAW DATA                          │   │
-│  ├───────────┬───────────┬───────────┬───────────────┤   │
-│  │   CSV     │  Parquet  │   JSON    │    Images     │   │
-│  │   Files   │   Files   │   Files   │    / Logs     │   │
-│  └───────────┴───────────┴───────────┴───────────────┘   │
-│                        │                                   │
-│                        ▼                                   │
-│              ┌─────────────────┐                          │
-│              │  SCHEMA-ON-READ │                          │
-│              │                 │                          │
-│              │  Define schema  │                          │
-│              │  when querying  │                          │
-│              └────────┬────────┘                          │
-│                       │                                    │
-│         ┌─────────────┼─────────────┐                     │
-│         ▼             ▼             ▼                     │
-│  ┌─────────────┐ ┌───────────┐ ┌─────────────────────┐   │
-│  │  Data       │ │  Data     │ │  Machine Learning   │   │
-│  │  Analysts   │ │  Scientists││  / Data Science     │   │
-│  └─────────────┘ └───────────┘ └─────────────────────┘   │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    RAW["Raw data in native format<br/>CSV, Parquet, JSON, images, logs"] --> SOR["Schema-on-read<br/>define the schema when querying"]
+    SOR --> A["Data analysts"]
+    SOR --> B["Data scientists"]
+    SOR --> C["ML engineers"]
 ```
 
 ### Why Use a Data Lake?
@@ -453,13 +400,13 @@ A **data lake** is a storage repository that holds a vast amount of raw data in 
 
 | Feature | Data Lake | Data Warehouse |
 |:---|:---|:---|
-| **Data Structure** | Unstructured, semi-structured, structured | Structured only |
+| **Data Structure** | Unstructured, semi-structured, structured | Structured (modern warehouses also store semi-structured data such as JSON) |
 | **Storage Format** | Raw data as-is (CSV, Parquet, JSON, logs) | Predefined schemas (rows and columns) |
 | **Schema** | Schema-on-read | Schema-on-write |
 | **Users** | Data scientists, data analysts, ML engineers | Business analysts, BI users |
 | **Use Cases** | Machine learning, real-time analysis, big data | BI reporting, dashboards, historical analysis |
-| **Data Size** | Very large (PB+) | Smaller (GB-TB) |
-| **Processing** | Batch and stream processing | Primarily batch processing |
+| **Data Size** | Very large, cheap storage | Terabytes to petabytes, higher cost per TB |
+| **Processing** | Batch and stream, with engines like Spark | SQL engines; most support streaming ingestion |
 | **Examples** | Amazon S3, Azure Data Lake, GCS | Snowflake, Redshift, BigQuery |
 
 ![Data Lake vs Data Warehouse vs Lakehouse](./assets/image-16.png)
@@ -471,7 +418,7 @@ A **data lake** is a storage repository that holds a vast amount of raw data in 
 | Concept | Definition | Key Takeaway |
 |:---|:---|:---|
 | **Data Warehouse** | Centralized repository for structured data | Optimized for analytics |
-| **ETL** | Extract → Transform → Load | Most common approach |
+| **ETL** | Extract → Transform → Load | Classic approach; still used when data must be processed before loading |
 | **ELT** | Extract → Load → Transform | Transform in the warehouse |
 | **Fact Table** | Stores quantitative business metrics | Sales amount, quantity, revenue |
 | **Dimension Table** | Stores descriptive attributes | Product name, user city, date |

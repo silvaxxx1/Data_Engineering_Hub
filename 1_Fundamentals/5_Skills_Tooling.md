@@ -137,7 +137,7 @@ Airflow is the most widely used orchestration tool.
 | **Prefect** | Python-based, easy to learn |
 | **Mage** | Modern, intuitive UI |
 
-> **Note:** Modern tools (Dagster, Prefect, Mage) take 30 minutes to 1 hour to learn if you understand the fundamentals.
+> **Note:** Once you understand Airflow's concepts, the newer tools are much easier to pick up.
 
 ---
 
@@ -224,7 +224,7 @@ Masked Credit Card: XXXX-XXXX-XXXX-1111
 
 > **Why Parquet/ORC?**
 > - Columnar storage (better for analytics)
-> - High compression (90%+ compression)
+> - High compression
 > - Faster query performance
 
 ---
@@ -289,79 +289,24 @@ Here are some visual representations of the skills and tools landscape:
 
 ### The Complete Data Engineering Skills Map
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    DATA ENGINEERING SKILLS MAP                              │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                     FOUNDATION SKILLS                               │   │
-│  ├───────────────┬───────────────┬───────────────┬─────────────────┤   │
-│  │    Python     │      SQL      │    Linux      │   Version Ctrl  │   │
-│  │   (Must)      │  (Must)       │   (Must)      │   (Git)         │   │
-│  └───────────────┴───────────────┴───────────────┴─────────────────┘   │
-│                                    │                                     │
-│  ┌─────────────────────────────────────────────────────────────────────┐│
-│  │                     DATA WAREHOUSING                               ││
-│  ├───────────────┬───────────────┬───────────────┬─────────────────┤│
-│  │   Snowflake   │   BigQuery    │   Redshift    │   Synapse       ││
-│  │  (Recommended)│               │               │                 ││
-│  └───────────────┴───────────────┴───────────────┴─────────────────┘│
-│                                    │                                     │
-│  ┌─────────────────────────────────────────────────────────────────────┐│
-│  │                    BIG DATA PROCESSING                             ││
-│  ├───────────────┬───────────────┬───────────────┬─────────────────┤│
-│  │  Apache Spark │  Apache Kafka │  Apache Flink │   Databricks    ││
-│  │   (Must)      │  (Recommended)│               │                 ││
-│  └───────────────┴───────────────┴───────────────┴─────────────────┘│
-│                                    │                                     │
-│  ┌─────────────────────────────────────────────────────────────────────┐│
-│  │                    ORCHESTRATION                                   ││
-│  ├───────────────┬───────────────┬───────────────┬─────────────────┤│
-│  │  Apache       │   Dagster     │   Prefect     │     Mage        ││
-│  │  Airflow      │               │               │                 ││
-│  │  (Must)       │               │               │                 ││
-│  └───────────────┴───────────────┴───────────────┴─────────────────┘│
-│                                    │                                     │
-│  ┌─────────────────────────────────────────────────────────────────────┐│
-│  │                    MODERN DATA STACK                               ││
-│  ├───────────────┬───────────────┬───────────────┬─────────────────┤│
-│  │     dbt       │   Fivetran    │    Airbyte    │   Looker/PowerBI││
-│  │  (Transforms) │  (Ingest)     │  (Ingest)     │  (BI)           ││
-│  └───────────────┴───────────────┴───────────────┴─────────────────┘│
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    F["Foundation: Python, SQL, Linux, Git"] --> W["Data warehousing: Snowflake, BigQuery, Redshift"]
+    W --> B["Big data processing: Spark, Kafka, Flink"]
+    B --> O["Orchestration: Airflow, Dagster, Prefect"]
+    O --> M["Modern data stack: dbt, Fivetran, Airbyte, BI tools"]
 ```
 
 ### Tools Comparison Chart
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    TOOLS COMPARISON CHART                                  │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│  INGESTION        ──►  Kafka, Kinesis, Fivetran, Airbyte                    │
-│                                                                             │
-│  STORAGE          ──►  S3, GCS, Azure Blob (Data Lake)                     │
-│                       Snowflake, BigQuery, Redshift (Warehouse)             │
-│                                                                             │
-│  PROCESSING       ──►  Apache Spark (Batch + Stream)                       │
-│                       Apache Flink (Streaming)                              │
-│                       AWS Glue (Serverless)                                 │
-│                                                                             │
-│  TRANSFORMATION   ──►  dbt (In-warehouse)                                   │
-│                       Python/Pandas (Custom)                                 │
-│                       Spark SQL                                             │
-│                                                                             │
-│  ORCHESTRATION    ──►  Apache Airflow (Standard)                            │
-│                       Dagster, Prefect, Mage (Modern)                      │
-│                                                                             │
-│  BI & VISUALIZE   ──►  Tableau, Power BI, Looker, Quicksight               │
-│                                                                             │
-│  MONITORING       ──►  Great Expectations (Quality)                        │
-│                       OpenLineage, DataHub (Lineage)                        │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+| Stage | Common tools |
+|:---|:---|
+| Ingestion | Kafka, Kinesis, Fivetran, Airbyte |
+| Storage | S3, GCS, Azure Blob (lake); Snowflake, BigQuery, Redshift (warehouse) |
+| Processing | Spark (batch and stream), Flink (streaming), AWS Glue (serverless) |
+| Transformation | dbt (in the warehouse), Python/pandas, Spark SQL |
+| Orchestration | Airflow (standard); Dagster, Prefect, Mage |
+| BI and visualization | Tableau, Power BI, Looker, QuickSight |
+| Quality and lineage | Great Expectations; OpenLineage, DataHub |
 
 *End of Part 5: Skills & Tooling for Data Engineering*

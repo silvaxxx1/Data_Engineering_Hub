@@ -708,20 +708,9 @@ Inference
 
 For RAG:
 
-```text
-Documents
-   ↓
-Chunks
-   ↓
-Embeddings
-   ↓
-Vector DB
-   ↓
-Retriever
-   ↓
-Reranker
-   ↓
-LLM
+```mermaid
+flowchart LR
+    D["Documents"] --> C["Chunks"] --> E["Embeddings"] --> V["Vector DB"] --> R["Retriever"] --> RR["Reranker"] --> L["LLM"]
 ```
 
 The goal is to understand **the data requirements of these systems**, not to reproduce every ML algorithm.
@@ -970,43 +959,13 @@ It is:
 
 The most important thing to understand is the complete data lifecycle:
 
-```text
-                  DATA
-                   │
-                   ↓
-               INGESTION
-                   │
-                   ↓
-                STORAGE
-                   │
-                   ↓
-             TRANSFORMATION
-                   │
-                   ↓
-              VALIDATION
-                   │
-                   ↓
-              VERSIONING
-                   │
-          ┌────────┴────────┐
-          ↓                 ↓
-     ANALYTICS           AI / ML
-                              │
-                    ┌─────────┼─────────┐
-                    ↓         ↓         ↓
-                 Training    RAG    Evaluation
-                    │         │         │
-                    └─────────┼─────────┘
-                              ↓
-                         AI SYSTEM
-                              │
-                              ↓
-                         INFERENCE
-                              │
-                              ↓
-                         FEEDBACK
-                              │
-                              └──────────→ DATA
+```mermaid
+flowchart TB
+    D["Data"] --> I["Ingestion"] --> S["Storage"] --> T["Transformation"] --> V["Validation"] --> VER["Versioning"]
+    VER --> AN["Analytics"]
+    VER --> AI["AI / ML: training, RAG, evaluation"]
+    AI --> SYS["AI system"] --> INF["Inference"] --> FB["Feedback"]
+    FB -.-> D
 ```
 
 This feedback loop is what makes the AI/ML Data Engineer role different.
