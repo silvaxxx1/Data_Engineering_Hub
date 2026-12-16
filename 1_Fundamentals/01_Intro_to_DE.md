@@ -23,10 +23,10 @@ Every business, from Amazon to a local startup, wants the same things:
 
 ```mermaid
 flowchart TB
-    A["Applications, IoT, APIs, logs"] -->|data generation| B["OLTP databases<br/>(software engineers, DBAs)"]
-    B --> C["Data engineering<br/>builds pipelines and infrastructure"]
+    A["Applications, IoT, APIs, logs"] -->|data generation| B["OLTP databases - software engineers, DBAs"]
+    B --> C["Data engineering - builds pipelines and infrastructure"]
     C --> D["Data warehouse or data lake"]
-    D --> E["Analytics, data science, ML<br/>(analysts, scientists)"]
+    D --> E["Analytics, data science, ML - analysts, scientists"]
 ```
 
 ### Key Roles
@@ -52,10 +52,10 @@ The lifecycle follows data from the moment it is created to the moment someone u
 
 ```mermaid
 flowchart LR
-    G["1. Generation<br/>RDBMS, APIs, IoT, logs"] --> I["2. Ingestion<br/>connect to sources"]
-    I --> S["3. Storage<br/>landing zone"]
-    S --> T["4. Transformation<br/>clean, join, aggregate"]
-    T --> V["5. Serving<br/>warehouse, dashboards, ML"]
+    G["1. Generation - RDBMS, APIs, IoT, logs"] --> I["2. Ingestion - connect to sources"]
+    I --> S["3. Storage - landing zone"]
+    S --> T["4. Transformation - clean, join, aggregate"]
+    T --> V["5. Serving - warehouse, dashboards, ML"]
 ```
 
 > **A note on storage.** We list storage third because that is where data first lands in your platform. In practice, storage is not a single step: data sits in storage after ingestion, between transformations, and when it is served. The book draws it as a foundation underneath the other stages. Keep both views in mind.
@@ -148,8 +148,11 @@ Data modeling is designing how data is organized: the entities, their attributes
 
 ```mermaid
 flowchart TB
-    A["Business requirements"] --> B["Identify data"] --> C["Define entities and attributes"]
-    C --> D["Define relationships"] --> E["Create the visual model (ERD)"] --> F["Query and analysis"]
+    A["Business requirements"] --> B["Identify data"]
+    B --> C["Define entities and attributes"]
+    C --> D["Define relationships"]
+    D --> E["Create the visual model - ERD"]
+    E --> F["Query and analysis"]
 ```
 
 ### Example: An E-Commerce Model
@@ -187,56 +190,48 @@ An **ERD** shows the entities, their attributes and how they relate.
 
 ```mermaid
 erDiagram
-
     USER {
         int user_id PK
-        varchar name
-        varchar email
+        string name
+        string email
     }
-
     PRODUCT {
         int product_id PK
-        varchar name
-        varchar category
-        decimal price
+        string name
+        string category
+        float price
     }
-
     ORDER {
         int order_id PK
         int user_id FK
         date order_date
-        decimal total_amount
+        float total_amount
     }
-
     ORDER_ITEM {
         int item_id PK
         int order_id FK
         int product_id FK
         int quantity
-        decimal unit_price
+        float unit_price
     }
-
     REVIEW {
         int review_id PK
         int user_id FK
         int product_id FK
         int rating
     }
-
     PAYMENT {
         int payment_id PK
         int order_id FK
-        decimal amount
-        varchar method
+        float amount
+        string method
     }
-
     SHIPPING {
         int shipping_id PK
         int order_id FK
-        varchar address
-        varchar status
+        string address
+        string status
     }
-
     USER ||--o{ ORDER : places
     USER ||--o{ REVIEW : writes
     PRODUCT ||--o{ ORDER_ITEM : contains
@@ -281,9 +276,9 @@ The difference is bigger than the query language. It is about how data is struct
 
 This is one of the most important distinctions in the field. The two systems are built for different work.
 
-```
-OLTP = the source of truth   → records the current state of the business
-OLAP = the analytical copy   → answers questions using history
+```text
+OLTP = the source of truth   -> records the current state of the business
+OLAP = the analytical copy   -> answers questions using history
 ```
 
 | Aspect | OLTP (transactional) | OLAP (analytical) |
@@ -337,8 +332,8 @@ A lookup by ID reads one row block. A `SUM(Payment)` reads one column block and 
 
 ```mermaid
 flowchart LR
-    S["Sources<br/>Postgres, APIs, logs"] -->|Extract| T["Transform<br/>clean, join, aggregate"]
-    T -->|Load| W["Data warehouse<br/>Snowflake, BigQuery"]
+    S["Sources - Postgres, APIs, logs"] -->|Extract| T["Transform - clean, join, aggregate"]
+    T -->|Load| W["Data warehouse - Snowflake, BigQuery"]
 ```
 
 ### Extract
@@ -369,8 +364,8 @@ Write the result to the target:
 
 ### ELT
 
-```
-Extract → Load → Transform
+```text
+Extract -> Load -> Transform
 ```
 
 In **ELT**, raw data is loaded into the warehouse first and transformed there, using the warehouse's own compute. With modern cloud warehouses this is now the common approach for analytics, and tools such as dbt are built around it. Lesson 03 compares ETL and ELT in detail.
@@ -385,9 +380,12 @@ Six practices run underneath every stage of the lifecycle. These are the book's 
 flowchart TB
     subgraph LC["Lifecycle"]
         direction LR
-        g["Generation"] --> i["Ingestion"] --> s["Storage"] --> t["Transformation"] --> v["Serving"]
+        g["Generation"] --> i["Ingestion"]
+        i --> s["Storage"]
+        s --> t["Transformation"]
+        t --> v["Serving"]
     end
-    U["Undercurrents: security, data management, DataOps, data architecture, orchestration, software engineering"] -.-> LC
+    U["Undercurrents: security, data management, DataOps, data architecture, orchestration, software engineering"] -.-> g
 ```
 
 ### Security
@@ -434,7 +432,7 @@ flowchart TB
 | Concept | Key takeaway |
 |:---|:---|
 | **Data engineering** | Building systems that collect, store and prepare data |
-| **Lifecycle** | Generation → Ingestion → Storage → Transformation → Serving |
+| **Lifecycle** | Generation -> Ingestion -> Storage -> Transformation -> Serving |
 | **Data modeling** | Designing entities, attributes and relationships (ERD) |
 | **SQL vs NoSQL** | Structured relationships and strong guarantees vs flexible models that scale out |
 | **OLTP** | Many small transactions, row-based, current state |
