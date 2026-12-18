@@ -185,7 +185,7 @@ The same job has a different name on each cloud:
 
 ![Dream11 Data Architecture on AWS](./assets/image-17.png)
 
-Dream11, an Indian fantasy sports platform, has described a data architecture on AWS. *This section follows the architecture diagram above. Add its source and date here, because company architectures change over time and the details below come from that diagram, not from current documentation.*
+Dream11, an Indian fantasy sports platform, has described a data architecture on AWS. *This section follows the architecture diagram above, which shows the pattern at one point in time. Company architectures change, so use it to learn the shape, not as a description of today's system.*
 
 Reading it through the lifecycle from lesson 01:
 
