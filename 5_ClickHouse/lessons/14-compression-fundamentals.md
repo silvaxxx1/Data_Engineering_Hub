@@ -276,4 +276,3 @@ flowchart LR
 ---
 
 *End of Module 5: ClickHouse Fundamentals*
-```

@@ -1,15 +1,3 @@
-# 📁 Phase 2: Setup — Chapter 5 + First Runnable SQL
-
-Following the progressive pattern: **lesson → code**. This message delivers **three files**:
-1. `lessons/05-installing-clickhouse.md`
-2. `sql/01_setup.sql`
-3. `data/sales_sample.csv` (scaffold — needed by later scripts)
-
----
-
-# 📁 `lessons/05-installing-clickhouse.md` — Final Polished Version
-
-```markdown
 # Chapter 5 — Installing ClickHouse
 
 > **Module 5: ClickHouse Fundamentals** · Chapter 5 of 14
@@ -216,7 +204,4 @@ flowchart LR
 ---
 
 [← Back to Module README](../README.md) · [Next → Chapter 6: Server & Client Tools](./06-server-and-client-tools.md)
-```
-
-
 

@@ -1,10 +1,4 @@
-```
 
----
-
-# 📁 `sql/02_client_tools.sql` — Client Tools Practice
-
-```sql
 -- ============================================================
 --  sql/02_client_tools.sql
 --  Companion to Chapter 6 — Server & Client Tools
