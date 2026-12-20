@@ -19,6 +19,34 @@ JOIN bookstore.authors a ON a.author_id = b.author_id;
 *"for each book, find the author whose `author_id` matches, and put their
 columns side by side."*
 
+**Visual — what happens:**
+
+```
+BEFORE — two separate tables
+
+  books                          authors
+  ┌────┬──────────────────┬───────────┐   ┌───────────┬───────────┐
+  │ id │ title            │ author_id │   │ author_id │ last_name │
+  ├────┼──────────────────┼───────────┤   ├───────────┼───────────┤
+  │ 1  │ 1984             │ 1         │   │ 1         │ Orwell    │
+  │ 2  │ Animal Farm      │ 1         │   │ 2         │ Austen    │
+  │ 3  │ Pride & Prejudice│ 2         │   │ 3         │ Garcia M. │
+  │ …  │ …                │ …         │   │ …         │ …         │
+  └────┴──────────────────┴───────────┘   └───────────┴───────────┘
+
+AFTER — INNER JOIN on author_id
+
+  ┌────┬──────────────────┬───────────┬───────────┐
+  │ id │ title            │ author_id │ last_name │
+  ├────┼──────────────────┼───────────┼───────────┤
+  │ 1  │ 1984             │ 1         │ Orwell    │  ← matched
+  │ 2  │ Animal Farm      │ 1         │ Orwell    │  ← matched
+  │ 3  │ Pride & Prejudice│ 2         │ Austen    │  ← matched
+  │ …  │ …                │ …         │ …         │
+  └────┴──────────────────┴───────────┴───────────┘
+       ↑ from books       ↑ from books  ↑ from authors
+```
+
 **Joins are how relational databases earn the "relational."** Everything
 else — `WHERE`, `GROUP BY`, `CASE` — operates on one table's rows. Joins
 **stitch tables together**.
@@ -64,8 +92,35 @@ LIMIT 5;
 **What it does:** pairs each book with its author. Books whose `author_id`
 doesn't match any author are **excluded**.
 
+### Visual — INNER JOIN keeps only matches
+
+```
+    LEFT (books)                RIGHT (authors)
+    ┌────┬───────────┐          ┌───────────┬───────────┐
+    │ id │ author_id │          │ author_id │ last_name │
+    ├────┼───────────┤          ├───────────┼───────────┤
+    │ 1  │ 1         │──┐   ┌──│ 1         │ Orwell    │  ✅ match
+    │ 2  │ 1         │──┤   │  │ 2         │ Austen    │  ✅ match
+    │ 3  │ 2         │──┼───┘  │ 3         │ Garcia M. │
+    │ 4  │ 99        │──┘      │ 4         │ Woolf     │
+    │ 5  │ 3         │──┐      │ …         │ …         │
+    └────┴───────────┘  │      └───────────┴───────────┘
+                        └──────→ 3 → Garcia M.  ✅ match
+    (id=4: author_id=99 has no match → EXCLUDED ❌)
+
+    RESULT — only matched pairs
+    ┌────┬───────────┬───────────┐
+    │ id │ last_name │ (from b)  │ (from a)
+    ├────┼───────────┤
+    │ 1  │ Orwell    │
+    │ 2  │ Orwell    │
+    │ 3  │ Austen    │
+    │ 5  │ Garcia M. │
+    └────┴───────────┘
+```
+
 **In `bookstore_db`:** every book has a valid `author_id` pointing to an
-existing author, so all 25 books appear.
+existing author, so all 25 books appear. **No orphaned books.**
 
 ### `USING` — shortcut when column names match
 
@@ -101,13 +156,48 @@ LIMIT 10;
 order, those **without** orders get **one row** with `order_id = NULL` and
 `total_amount = NULL`.
 
+### Visual — LEFT JOIN keeps all left rows
+
+```
+    LEFT (customers)                 RIGHT (orders)
+    ┌───────────┬───────────┐        ┌──────────┬───────────┐
+    │ customer  │ name      │        │ order_id │ customer  │
+    ├───────────┼───────────┤        ├──────────┼───────────┤
+    │ 1         │ Alice     │────┐   │ 101      │ 1         │ ✅ match
+    │ 2         │ Bob       │────┼──→│ 102      │ 1         │ ✅ match
+    │ 3         │ Carol     │────┘   │ 103      │ 2         │ ✅ match
+    │ 4         │ Dave      │        │ 104      │ 1         │ ✅ match
+    └───────────┴───────────┘        └──────────┴───────────┘
+                        │
+                        │   Dave (id=4) has NO orders — but LEFT JOIN keeps him
+                        └─→  NULL order columns  ← this is the key!
+```
+
+```
+    RESULT — all 4 customers, Dave padded with NULLs
+    ┌───────────┬───────────┬──────────┬───────────┐
+    │ customer  │ name      │ order_id │ total     │
+    ├───────────┼───────────┼──────────┼───────────┤
+    │ 1         │ Alice     │ 101      │ 44.98     │
+    │ 1         │ Alice     │ 102      │ 33.48     │
+    │ 1         │ Alice     │ 104      │ 62.97     │
+    │ 2         │ Bob       │ 103      │ 25.99     │
+    │ 3         │ Carol     │ …        │ …         │
+    │ 4         │ Dave      │ NULL     │ NULL      │ ← kept! (no orders)
+    └───────────┴───────────┴──────────┴───────────┘
+```
+
 **When to use:** *"show all X, plus Y if it exists."* You saw this in
 Exercise 14 (`customers` with `'No orders'`).
 
 ### The "keep all left" mental model
 
-- **`INNER JOIN`** — *"only customers who ordered"* → some customers disappear
-- **`LEFT JOIN`** — *"every customer, with or without orders"* → all customers appear
+```
+INNER JOIN:   [all matched pairs]                ← drops unmatched left AND right
+LEFT JOIN:    [all left] + [matched right]       ← keeps ALL left; pads with NULL
+RIGHT JOIN:   [matched left] + [all right]       ← keeps ALL right
+FULL OUTER:   [all left] + [all right]           ← keeps BOTH sides
+```
 
 ---
 
@@ -126,6 +216,34 @@ ORDER BY o.order_id;
 **What it does:** every order appears — if an order's `customer_id` didn't
 match any customer, the customer columns would be `NULL`.
 
+### Visual — RIGHT JOIN keeps all right rows
+
+```
+    LEFT (customers)                 RIGHT (orders)
+    ┌───────────┬───────────┐        ┌──────────┬───────────┐
+    │ customer  │ name      │        │ order_id │ customer  │
+    ├───────────┼───────────┤        ├──────────┼───────────┤
+    │ 1         │ Alice     │←───────│ 101      │ 1         │ ✅ match
+    │ 2         │ Bob       │←───────│ 102      │ 2         │ ✅ match
+    └───────────┴───────────┘        │ 103      │ 999       │ ❌ no customer 999
+                                     └──────────┴───────────┘
+                                                              │
+                      customer_id=999 has no match in customers
+                      → LEFT columns padded with NULL
+                      → order 103 STILL KEPT (because RIGHT JOIN)
+```
+
+```
+    RESULT — all 3 orders, customer 999 padded with NULLs
+    ┌───────────┬───────────┬──────────┬───────────┐
+    │ customer  │ name      │ order_id │ total     │
+    ├───────────┼───────────┼──────────┼───────────┤
+    │ 1         │ Alice     │ 101      │ 44.98     │
+    │ 2         │ Bob       │ 102      │ 25.99     │
+    │ NULL      │ NULL      │ 103      │ 12.50     │ ← kept! (orphan order)
+    └───────────┴───────────┴──────────┴───────────┘
+```
+
 **In practice:** `RIGHT JOIN` is rare. You can always rewrite it as a
 `LEFT JOIN` by swapping the table order:
 
@@ -135,6 +253,15 @@ SELECT c.first_name, c.last_name, o.order_id
 FROM bookstore.orders o
 LEFT JOIN bookstore.customers c ON c.customer_id = o.customer_id
 ORDER BY o.order_id;
+```
+
+**Visual proof — RIGHT(A,B) = LEFT(B,A):**
+
+```
+RIGHT(A,B):   A LEFT     B RIGHT    ← "keep all B"
+LEFT(B,A):    B LEFT     A RIGHT    ← "keep all B"  ← SAME!
+
+Same result — just tables swapped.
 ```
 
 **Rule of thumb:** prefer `LEFT JOIN` — it reads naturally as *"all X, plus Y"*.
@@ -162,6 +289,35 @@ LIMIT 20;
 - Customers **without** orders → customer columns filled, order columns `NULL`
 - Orders **without** a matching customer → order columns filled, customer columns `NULL`
 
+### Visual — FULL OUTER keeps everything
+
+```
+    LEFT (customers)                 RIGHT (orders)
+    ┌───────────┬───────────┐        ┌──────────┬───────────┐
+    │ customer  │ name      │        │ order_id │ customer  │
+    ├───────────┼───────────┤        ├──────────┼───────────┤
+    │ 1         │ Alice     │────────│ 101      │ 1         │ ✅ matched
+    │ 2         │ Bob       │────────│ 102      │ 2         │ ✅ matched
+    │ 3         │ Carol     │        │ 103      │ 999       │
+    └───────────┴───────────┘        └──────────┴───────────┘
+         │                                   │
+         │ Carol (no orders)                 │ Order 103 (no customer)
+         │ → kept, order cols NULL           │ → kept, customer cols NULL
+         │                                   │
+         └─────────────┬─────────────────────┘
+                       │
+                       ▼
+    RESULT — all 4 rows (both sides, unmatched preserved)
+    ┌───────────┬───────────┬──────────┬───────────┐
+    │ customer  │ name      │ order_id │ total     │
+    ├───────────┼───────────┼──────────┼───────────┤
+    │ 1         │ Alice     │ 101      │ 44.98     │  ← matched
+    │ 2         │ Bob       │ 102      │ 25.99     │  ← matched
+    │ 3         │ Carol     │ NULL     │ NULL      │  ← kept! (left-only)
+    │ NULL      │ NULL      │ 103      │ 12.50     │  ← kept! (right-only)
+    └───────────┴───────────┴──────────┴───────────┘
+```
+
 **When to use:** *"reconcile two tables — show me everything on both sides
 including the unmatched."*
 
@@ -187,6 +343,32 @@ LIMIT 5;
 **What it does:** 20 customers × 25 books = **500 rows**. Each customer paired
 with each book.
 
+### Visual — CROSS JOIN is every combination
+
+```
+    customers (3 rows)              books (2 rows)
+    ┌───────────┐                   ┌───────────────────┐
+    │ name      │                   │ title             │
+    ├───────────┤                   ├───────────────────┤
+    │ Alice     │                   │ 1984              │
+    │ Bob       │                   │ Animal Farm       │
+    │ Carol     │                   └───────────────────┘
+    └───────────┘
+
+    Every customer × every book = 3 × 2 = 6 rows
+
+    ┌───────────┬───────────────────┐
+    │ name      │ title             │
+    ├───────────┼───────────────────┤
+    │ Alice     │ 1984              │  ← pair 1
+    │ Alice     │ Animal Farm       │  ← pair 2
+    │ Bob       │ 1984              │  ← pair 3
+    │ Bob       │ Animal Farm       │  ← pair 4
+    │ Carol     │ 1984              │  ← pair 5
+    │ Carol     │ Animal Farm       │  ← pair 6
+    └───────────┴───────────────────┘
+```
+
 **When it's intentional:** generating combinations (e.g. "for each customer,
 show every book in the catalog"), building a date grid, or testing.
 
@@ -199,6 +381,21 @@ SELECT * FROM bookstore.books b, bookstore.authors a;
 -- ✅ Correct — this is an INNER JOIN
 SELECT * FROM bookstore.books b
 JOIN bookstore.authors a ON a.author_id = b.author_id;
+```
+
+### Visual — missing ON = accidental CROSS JOIN
+
+```
+    WRONG: FROM books b, authors a  (no ON — comma join = cross join)
+
+    books has 25 rows, authors has 15 rows
+    → 25 × 15 = 375 rows of every book × every author
+
+    RIGHT: FROM books b JOIN authors a ON a.author_id = b.author_id
+    → 25 rows — each book with its one author
+
+    The comma join silently produces 15× more rows than you wanted.
+    This is the #1 "why is my query so slow" bug.
 ```
 
 **Rule of thumb:** if you see a `JOIN` with no `ON` and you're not **intending**
@@ -226,6 +423,34 @@ ORDER BY a1.country, author_a, author_b;
 
 **What it does:** finds pairs of authors from the same country.
 
+### Visual — SELF JOIN is one table, two aliases
+
+```
+    authors (one physical table, two logical copies)
+
+    a1 (alias 1)                          a2 (alias 2)
+    ┌───────────┬───────────┬─────────┐   ┌───────────┬───────────┬─────────┐
+    │ author_id │ last_name │ country │   │ author_id │ last_name │ country │
+    ├───────────┼───────────┼─────────┤   ├───────────┼───────────┼─────────┤
+    │ 1         │ Orwell    │ UK      │   │ 1         │ Orwell    │ UK      │
+    │ 2         │ Austen    │ UK      │   │ 2         │ Austen    │ UK      │
+    │ 3         │ Garcia M. │ Colombia│   │ 3         │ Garcia M. │ Colombia│
+    │ 8         │ Woolf     │ UK      │   │ 8         │ Woolf     │ UK      │
+    └───────────┴───────────┴─────────┘   └───────────┴───────────┴─────────┘
+
+    JOIN ON a1.country = a2.country AND a1.author_id < a2.author_id
+
+    Pairs found (same country, no self-pair, no duplicates):
+      (Orwell, Austen)   — a1=1, a2=2  ✅
+      (Orwell, Woolf)    — a1=1, a2=8  ✅
+      (Austen, Woolf)    — a1=2, a2=8  ✅
+
+    NOT included:
+      (Orwell, Orwell)   — a1=1, a2=1 → a1.id < a2.id is FALSE
+      (Austen, Orwell)   — a1=2, a2=1 → a1.id < a2.id is FALSE (would be duplicate)
+      (Garcia M., ...)   — Colombia has only 1 author → no pairs
+```
+
 **Key points:**
 
 - **Two aliases** — `a1` and `a2`. Same table, different names.
@@ -246,6 +471,27 @@ LEFT JOIN employees m ON m.id = e.manager_id;
 
 **`LEFT JOIN`** because top-level employees have no manager
 (`manager_id IS NULL`) — you still want them in the result.
+
+### Visual — org chart as self-join
+
+```
+    employees (one table)
+    ┌────┬───────────┬─────────────┐
+    │ id │ name      │ manager_id  │
+    ├────┼───────────┼─────────────┤
+    │ 1  │ CEO       │ NULL        │  ← no manager (top of tree)
+    │ 2  │ CTO       │ 1           │  ← reports to CEO
+    │ 3  │ Engineer  │ 2           │  ← reports to CTO
+    │ 4  │ Engineer  │ 2           │  ← reports to CTO
+    └────┴───────────┴─────────────┘
+
+    Self join: e (employee) LEFT JOIN m (manager) ON m.id = e.manager_id
+
+    e.id=1 (CEO)    → m.id=NULL  → manager=NULL     ← kept by LEFT JOIN
+    e.id=2 (CTO)    → m.id=1     → manager=CEO
+    e.id=3 (Eng)    → m.id=2     → manager=CTO
+    e.id=4 (Eng)    → m.id=2     → manager=CTO
+```
 
 ### Common use — comparing rows within a table
 
@@ -311,6 +557,34 @@ For a customer with no orders, `o.status` is `NULL` — and `NULL = 'delivered'`
 is `NULL` (not true). That row gets **dropped**. Result: **only customers with
 delivered orders** appear. The `LEFT JOIN` is defeated — it acts like an `INNER JOIN`.
 
+### Visual — WHERE defeats LEFT JOIN
+
+```
+    Step 1: LEFT JOIN (all customers × their orders)
+
+    ┌───────────┬──────────┬───────────────┐
+    │ customer  │ order_id │ status        │
+    ├───────────┼──────────┼───────────────┤
+    │ Alice     │ 101      │ delivered     │
+    │ Alice     │ 102      │ pending       │
+    │ Bob       │ 103      │ delivered     │
+    │ Carol     │ NULL     │ NULL          │  ← no orders (LEFT keeps her)
+    │ Dave      │ NULL     │ NULL          │  ← no orders (LEFT keeps him)
+    └───────────┴──────────┴───────────────┘
+
+    Step 2: WHERE o.status = 'delivered'  (applied AFTER the join)
+
+    ┌───────────┬──────────┬───────────────┐
+    │ Alice     │ 101      │ delivered     │  ✅ kept
+    │ Alice     │ 102      │ pending       │  ❌ dropped (not delivered)
+    │ Bob       │ 103      │ delivered     │  ✅ kept
+    │ Carol     │ NULL     │ NULL          │  ❌ dropped (NULL ≠ 'delivered')
+    │ Dave      │ NULL     │ NULL          │  ❌ dropped (NULL ≠ 'delivered')
+    └───────────┴──────────┴───────────────┘
+
+    Carol and Dave DISAPPEARED — LEFT JOIN defeated → result is like INNER JOIN
+```
+
 **The fix:** put the filter in `ON`:
 
 ```sql
@@ -322,9 +596,32 @@ LEFT JOIN bookstore.orders o
  AND o.status = 'delivered';
 ```
 
-**What goes right:** the `ON` condition is part of the **matching** logic. For
-a customer with no delivered orders, the join produces **one row** with `o.* = NULL`
-— but the customer is **kept** because the `LEFT JOIN` never drops left rows.
+### Visual — ON keeps all left rows
+
+```
+    ON is part of the MATCHING logic — evaluated during the join
+
+    For Carol (no orders):     ON condition is FALSE → no match
+    → LEFT JOIN produces 1 row with NULL right columns
+    → Carol is KEPT
+
+    For Alice (3 orders):      Only the delivered one matches ON
+    → Alice gets 1 row (the delivered order)
+    → Other orders are NOT matched — but Alice is kept
+
+    RESULT:
+    ┌───────────┬──────────┬───────────────┐
+    │ customer  │ order_id │ status        │
+    ├───────────┼──────────┼───────────────┤
+    │ Alice     │ 101      │ delivered     │  ✅
+    │ Alice     │ NULL     │ NULL          │  ← Alice kept (unmatched)
+    │ Bob       │ 103      │ delivered     │  ✅
+    │ Carol     │ NULL     │ NULL          │  ✅ kept (no orders)
+    │ Dave      │ NULL     │ NULL          │  ✅ kept (no orders)
+    └───────────┴──────────┴───────────────┘
+
+    All 5 rows preserved — CAROL AND DAVE ARE BACK
+```
 
 **Row counts prove it:**
 
@@ -353,6 +650,59 @@ Filters on the inner (preserved) side can go in `WHERE`."*
 
 Joins compose. Just keep adding `JOIN ... ON` clauses.
 
+### Visual — joins chain left to right
+
+```
+    Query:
+      FROM orders o
+      JOIN customers   c  ON c.customer_id = o.customer_id
+      JOIN order_items oi ON oi.order_id  = o.order_id
+      JOIN books       b  ON b.book_id    = oi.book_id
+
+    Start: orders (o)
+      ┌──────────┬───────────┐
+      │ order_id │ customer  │
+      ├──────────┼───────────┤
+      │ 1        │ 1         │
+      │ 2        │ 2         │
+      │ …        │ …         │
+      └──────────┴───────────┘
+            │
+            │ JOIN customers c ON c.customer_id = o.customer_id
+            ▼
+      ┌──────────┬───────────┬───────────┐
+      │ order_id │ customer  │ name      │
+      ├──────────┼───────────┼───────────┤
+      │ 1        │ 1         │ Alice     │
+      │ 2        │ 2         │ Bob       │
+      │ …        │ …         │ …         │
+      └──────────┴───────────┴───────────┘
+            │
+            │ JOIN order_items oi ON oi.order_id = o.order_id
+            ▼
+      ┌──────────┬───────────┬───────────┬───────────┐
+      │ order_id │ customer  │ name      │ item_id   │
+      ├──────────┼───────────┼───────────┼───────────┤
+      │ 1        │ 1         │ Alice     │ 1         │  ← order 1 has multiple items
+      │ 1        │ 1         │ Alice     │ 2         │     → order 1 REPEATS
+      │ 2        │ 2         │ Bob       │ 3         │
+      │ …        │ …         │ …         │ …         │
+      └──────────┴───────────┴───────────┴───────────┘
+            │
+            │ JOIN books b ON b.book_id = oi.book_id
+            ▼
+      ┌──────────┬───────────┬───────────┬───────────┬───────────┐
+      │ order_id │ customer  │ name      │ item_id   │ title     │
+      ├──────────┼───────────┼───────────┼───────────┼───────────┤
+      │ 1        │ 1         │ Alice     │ 1         │ 1984      │
+      │ 1        │ 1         │ Alice     │ 2         │ Animal F. │
+      │ 2        │ 2         │ Bob       │ 3         │ 1984      │
+      │ …        │ …         │ …         │ …         │ …         │
+      └──────────┴───────────┴───────────┴───────────┴───────────┘
+```
+
+**Each `JOIN` adds columns from the new table** — and may **multiply rows** (if the join is 1:many).
+
 ### Books → authors → reviews
 
 ```sql
@@ -368,6 +718,23 @@ LIMIT 10;
 ```
 
 **What it does:** for each book, shows the author and its review count.
+
+### Visual — LEFT JOIN here keeps books with zero reviews
+
+```
+    After INNER JOIN books → authors (25 rows — every book has an author)
+    Then LEFT JOIN reviews:
+
+    For book "1984" (has 4 reviews):        → 4 rows (one per review)
+    For book with NO reviews:                → 1 row, review_id = NULL
+    COUNT(r.review_id) → counts non-null:
+       "1984" → 4
+       book with no reviews → 0  ✅ (NOT 1)
+
+    Why COUNT(r.review_id) not COUNT(*):
+       COUNT(*) counts the NULL row → would give 1 for "no reviews" ❌
+       COUNT(r.review_id) skips NULL → gives 0 for "no reviews" ✅
+```
 
 **Key points:**
 
@@ -425,6 +792,31 @@ ORDER BY c.customer_id;
 **What it does:** `LEFT JOIN` keeps every customer. For those without an order,
 `o.order_id` is `NULL`. The `WHERE o.order_id IS NULL` filters to just those.
 
+### Visual — anti-join = LEFT JOIN then keep NULLs
+
+```
+    Step 1: LEFT JOIN (all customers × orders)
+
+    ┌───────────┬──────────┬──────────┬───────────┐
+    │ customer  │ name     │ order_id │ total     │
+    ├───────────┼──────────┼──────────┼───────────┤
+    │ 1         │ Alice    │ 101      │ 44.98     │
+    │ 1         │ Alice    │ 102      │ 33.48     │
+    │ 2         │ Bob      │ 103      │ 25.99     │
+    │ 3         │ Carol    │ NULL     │ NULL      │  ← no orders
+    │ 4         │ Dave     │ NULL     │ NULL      │  ← no orders
+    └───────────┴──────────┴──────────┴───────────┘
+
+    Step 2: WHERE o.order_id IS NULL  (keep only the "no match" rows)
+
+    ┌───────────┬──────────┬──────────┬───────────┐
+    │ 3         │ Carol    │ NULL     │ NULL      │  ✅ kept
+    │ 4         │ Dave     │ NULL     │ NULL      │  ✅ kept
+    └───────────┴──────────┴──────────┴───────────┘
+
+    Result = customers WITHOUT orders
+```
+
 **In `bookstore_db`:** every customer has at least one order, so this returns **0 rows**. That's correct — the query works; the data just has no unmatched customers.
 
 ### Method 2 — `NOT EXISTS`
@@ -439,6 +831,20 @@ ORDER BY c.customer_id;
 ```
 
 **What it does:** for each customer, check *"does any order exist for this customer?"* If not, return the customer.
+
+### Visual — NOT EXISTS = per-row absence check
+
+```
+    For each customer c:
+      Run: SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id
+
+    Alice (id=1):  → 3 orders  → EXISTS = TRUE  → NOT EXISTS = FALSE → excluded
+    Bob   (id=2):  → 1 order   → EXISTS = TRUE  → NOT EXISTS = FALSE → excluded
+    Carol (id=3):  → 0 orders  → EXISTS = FALSE → NOT EXISTS = TRUE  → KEPT
+    Dave  (id=4):  → 0 orders  → EXISTS = FALSE → NOT EXISTS = TRUE  → KEPT
+
+    Result: Carol, Dave
+```
 
 **Equivalent to Method 1** — but:
 
@@ -482,6 +888,40 @@ WHERE EXISTS (
     SELECT 1 FROM bookstore.reviews r WHERE r.book_id = b.book_id
 )
 ORDER BY b.title;
+```
+
+### Visual — semi-join vs INNER JOIN
+
+```
+    Goal: list every book that has at least one review
+          (each book ONCE, no matter how many reviews)
+
+    Method A: EXISTS (semi-join) — CORRECT
+    For each book b:
+      EXISTS (SELECT 1 FROM reviews r WHERE r.book_id = b.book_id)
+      → TRUE / FALSE per book
+    → Each book appears at most ONCE ✅
+
+    Method B: INNER JOIN — WRONG (multiplies rows)
+      FROM books b JOIN reviews r ON r.book_id = b.book_id
+
+      "1984" (4 reviews) → 4 rows in result  ❌
+      A book with 3 reviews appears 3 times
+```
+
+```
+    Data:                     INNER JOIN (multiplies)     EXISTS (semi-join)
+    ┌──────────┬────────┐     ┌──────────┬──────────┐     ┌──────────┐
+    │ book_id  │ title  │     │ title    │ review   │     │ title    │
+    ├──────────┼────────┤     ├──────────┼──────────┤     ├──────────┤
+    │ 1        │ 1984   │     │ 1984     │ rev 1    │     │ 1984     │  ← once
+    │ 2        │ Animal │     │ 1984     │ rev 2    │     │ Animal   │  ← once
+    │ 3        │ Pride  │     │ 1984     │ rev 3    │     │ Pride    │  ← once
+    └──────────┴────────┘     │ 1984     │ rev 4    │     │ …        │
+      reviews: 4 for book 1   │ Animal   │ rev 5    │     └──────────┘
+                               │ Pride    │ rev 6    │     Each book ONCE ✅
+                               └──────────┴──────────┘
+                               "1984" appears 4× ❌
 ```
 
 **`EXISTS`** is the canonical semi-join. **`IN`** also works:
@@ -536,6 +976,21 @@ JOIN bookstore.authors a2 ON a1.country = a2.country
 WHERE a1.country IS NULL;
 ```
 
+### Visual — NULL doesn't match NULL
+
+```
+    a1.country    a2.country    a1.country = a2.country
+    ─────────     ─────────    ────────────────────────
+    'UK'          'UK'         TRUE    ✅ match
+    'USA'         'USA'        TRUE    ✅ match
+    NULL          NULL         NULL    ❌ NOT TRUE — no match!
+    NULL          'UK'         NULL    ❌ NOT TRUE — no match
+    'UK'          NULL         NULL    ❌ NOT TRUE — no match
+
+    Rule: NULL = NULL is NULL (unknown), not TRUE.
+    WHERE keeps only TRUE rows → all NULL-keyed joins are DROPPED.
+```
+
 **Result:** the author with `country = NULL` doesn't join with **itself** via
 `ON a1.country = a2.country` — because `NULL = NULL` is `NULL` (unknown),
 not `TRUE`. The row is **dropped**.
@@ -546,8 +1001,19 @@ not `TRUE`. The row is **dropped**.
 ON a1.country IS NOT DISTINCT FROM a2.country
 ```
 
-`IS NOT DISTINCT FROM` is **null-safe equality** — `NULL IS NOT DISTINCT FROM NULL`
+**`IS NOT DISTINCT FROM`** is **null-safe equality** — `NULL IS NOT DISTINCT FROM NULL`
 is `TRUE`. (You saw this operator in Lesson 12.)
+
+### Visual — IS NOT DISTINCT FROM matches NULLs
+
+```
+    a1.country    a2.country    a1 IS NOT DISTINCT FROM a2
+    ─────────     ─────────    ────────────────────────────
+    'UK'          'UK'         TRUE    ✅
+    NULL          NULL         TRUE    ✅ (NULL = NULL under this operator)
+    NULL          'UK'         FALSE   ❌
+    'UK'          NULL         FALSE   ❌
+```
 
 **But in practice:** you rarely want to match `NULL = NULL` in a join.
 If both sides are `NULL`, you have "two unknowns" — there's no reason to
@@ -567,14 +1033,36 @@ usually the right answer.
 When you **join a `1 : many`** relationship, **each "one" row gets duplicated**
 once per matching "many" row.
 
-### Example
+### Visual — 1:many join multiplies rows
 
-```sql
-SELECT c.customer_id, c.first_name, o.order_id
-FROM bookstore.customers c
-JOIN bookstore.orders o ON c.customer_id = o.customer_id
-ORDER BY c.customer_id
-LIMIT 15;
+```
+    customers                     orders
+    ┌────┬────────┐               ┌────┬───────┬────────┐
+    │ id │ name   │               │ id │ cust  │ total  │
+    ├────┼────────┤               ├────┼───────┼────────┤
+    │ 1  │ Alice  │               │101 │ 1     │ 44.98  │
+    │ 2  │ Bob    │               │102 │ 1     │ 33.48  │
+    │ 3  │ Carol  │               │103 │ 1     │ 62.97  │
+    └────┴────────┘               │104 │ 2     │ 25.99  │
+                                   └────┴───────┴────────┘
+
+    JOIN customers c ON c.id = o.cust:
+
+    ┌────┬────────┬───────┬────────┐
+    │ id │ name   │ o.id  │ total  │
+    ├────┼────────┼───────┼────────┤
+    │ 1  │ Alice  │ 101   │ 44.98  │  ← Alice row 1
+    │ 1  │ Alice  │ 102   │ 33.48  │  ← Alice row 2 (SAME Alice!)
+    │ 1  │ Alice  │ 103   │ 62.97  │  ← Alice row 3 (SAME Alice!)
+    │ 2  │ Bob    │ 104   │ 25.99  │  ← Bob row 1
+    └────┴────────┴───────┴────────┘
+         ↑ ↑      ↑
+         │ │      └── Each order = one row
+         │ └─── "Alice" REPEATS 3× (once per order)
+         └────── customer_id 1 appears 3× in result
+
+    Even though there are 3 customers, the join returns 4 rows.
+    A customer with N orders appears N times.
 ```
 
 **What happens:** Customer 1 (Alice) has **3 orders**, so Alice appears
@@ -609,6 +1097,30 @@ JOIN bookstore.order_items oi ON oi.order_id = o.order_id
 GROUP BY c.customer_id;
 ```
 
+### Visual — multi-join double-counts
+
+```
+    One order (order 101, total=44.98) has 3 line items:
+      (book 1, qty 2, unit 18.99)
+      (book 2, qty 1, unit 12.50)
+      (book 3, qty 1, unit 13.99)
+
+    customers → orders → order_items:
+
+    ┌────────┬──────────┬──────────┬──────────┬──────────┐
+    │ cust   │ order_id │ total    │ item_id  │ item_amt │
+    ├────────┼──────────┼──────────┼──────────┼──────────┤
+    │ 1      │ 101      │ 44.98    │ 1        │ 37.98    │
+    │ 1      │ 101      │ 44.98    │ 2        │ 12.50    │  ← total 44.98 REPEATS
+    │ 1      │ 101      │ 44.98    │ 3        │ 13.99    │  ← total 44.98 REPEATS
+    └────────┴──────────┴──────────┴──────────┴──────────┘
+
+    SUM(o.total_amount) = 44.98 + 44.98 + 44.98 = 134.94  ❌ (3× the real total!)
+    The true order total is 44.98 — but SUM says 134.94.
+
+    COUNT(*) = 3 (counts line items, not orders)  ❌
+```
+
 **`SUM(o.total_amount)` double-counts** — because each order's `total_amount`
 appears once per line item. If an order has 3 items, its total appears 3 times.
 
@@ -625,6 +1137,22 @@ LEFT JOIN bookstore.order_items oi ON oi.order_id = o.order_id
 GROUP BY c.customer_id, o.order_id, o.total_amount;
 ```
 
+### Visual — fix by grouping at the right level
+
+```
+    Group by order_id (not customer_id) — then o.total_amount appears ONCE per order:
+
+    ┌────────┬──────────┬──────────┬──────────┐
+    │ cust   │ order_id │ total    │ num_items│
+    ├────────┼──────────┼──────────┼──────────┤
+    │ 1      │ 101      │ 44.98    │ 3        │  ← grouped by order → total appears once
+    │ 1      │ 102      │ 33.48    │ 2        │
+    │ 1      │ 103      │ 62.97    │ 4        │
+    └────────┴──────────┴──────────┴──────────┘
+
+    Now SUM(total) = 44.98 + 33.48 + 62.97 = 141.43  ✅ (correct — one per order)
+```
+
 Or use a subquery/CTE to pre-aggregate one side before joining.
 
 **Rule of thumb:** when you join 1:many and then `GROUP BY`, **`COUNT(*)` and
@@ -634,6 +1162,23 @@ at and make sure the aggregate operates on the correct set of rows.
 ---
 
 ## 📖 Join Type Cheat Sheet
+
+```
+    A      B           INNER JOIN     A      B           LEFT JOIN
+    ┌──┐   ┌──┐        A ∩ B          ┌──┐   ┌──┐        A ∪ B (A all, B where match)
+    │1 │───│1 │        → 1             │1 │───│1 │        → 1
+    │2 │   │2 │        → (no match)    │2 │   │2 │        → 2 + NULL
+    │3 │───│3 │        → 3             │3 │───│3 │        → 3
+    └──┘   └──┘        Result: 2 rows  └──┘   └──┘        Result: 3 rows
+
+    A      B           RIGHT JOIN     A      B           FULL OUTER JOIN
+    ┌──┐   ┌──┐        A ∪ B (B all)  ┌──┐   ┌──┐        A ∪ B (both all)
+    │1 │───│1 │        → 1             │1 │───│1 │        → 1
+    │2 │   │2 │        → 2 + NULL      │2 │   │2 │        → 2 + NULL (A side)
+    │3 │───│3 │        → 3             │3 │───│3 │        → 3
+    └──┘   └──┘        Result: 3 rows  └──┘   └──┘        Result: 4 rows
+                                                            (1, 2+NULL, 3, NULL+2)
+```
 
 | Join | Keeps | Use when |
 |:---|:---|:---|
@@ -696,6 +1241,7 @@ This lesson has a matching SQL file:
 📄 **`sql/14_joins.sql`**
 
 It walks through every join type against the `bookstore` data.
+
 
 ## 🧩 Concepts Introduced
 

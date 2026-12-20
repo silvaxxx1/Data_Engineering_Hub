@@ -21,6 +21,40 @@ number, and the outer query uses that number in its `WHERE` clause.
 **Think of it as a query that produces a value (or a set of values, or a table)
 that the outer query consumes.**
 
+### Visual — the inner query runs FIRST
+
+```
+    Query:  SELECT title FROM books WHERE price > (SELECT AVG(price) FROM books);
+
+    STEP 1 — inner query executes first, produces ONE value
+    ┌──────────────────────────────────────────────────┐
+    │ SELECT AVG(price) FROM bookstore.books           │
+    │ → 17.80                                          │
+    └──────────────────────────────────────────────────┘
+                            │
+                            │ the value 17.80 is passed
+                            ▼
+    STEP 2 — outer query runs, using 17.80 as a literal
+    ┌──────────────────────────────────────────────────┐
+    │ SELECT title FROM bookstore.books                │
+    │ WHERE price > 17.80                              │
+    └──────────────────────────────────────────────────┘
+                            │
+                            ▼
+    RESULT — books priced above 17.80
+
+    ┌──────────────────┬────────┐
+    │ title            │ price  │
+    ├──────────────────┼────────┤
+    │ Sapiens          │ 25.99  │  ← 25.99 > 17.80 ✅
+    │ Homo Deus        │ 26.50  │  ← 26.50 > 17.80 ✅
+    │ 1984             │ 18.99  │  ← 18.99 > 17.80 ✅
+    │ Animal Farm      │ 12.50  │  ← 12.50 > 17.80 ❌ excluded
+    └──────────────────┴────────┘
+```
+
+**The mental model:** a subquery is an **expression** that produces a value — just like `42` or `'hello'`. You can use it anywhere a value is valid: in `WHERE`, in `SELECT`, in `FROM`, in `HAVING`.
+
 ---
 
 ## 📖 Where Subqueries Can Live
@@ -37,6 +71,21 @@ A subquery can appear in:
 
 This lesson covers the four that matter most: **`WHERE`**, **`SELECT`**,
 **`FROM`**, and **`HAVING`**.
+
+### Visual — the four positions at a glance
+
+```
+    SELECT  ← can hold a subquery (scalar, per row)
+      │
+    FROM    ← can hold a subquery (derived table)
+      │
+    WHERE   ← can hold a subquery (scalar or set)
+      │
+    GROUP BY ...
+    HAVING  ← can hold a subquery (scalar threshold)
+      │
+    ORDER BY ...
+```
 
 ---
 
@@ -67,6 +116,24 @@ WHERE price > 17.80
 column**. If it returns more, Postgres errors: *"more than one row returned by a
 subquery used as an expression"*.
 
+### Visual — scalar subquery: one row, one column
+
+```
+    ❌ WRONG: subquery returns multiple rows → ERROR
+
+    SELECT title FROM books
+    WHERE price > (SELECT price FROM books)         -- returns 25 values!
+                    │
+                    └── ERROR: more than one row returned by a subquery
+
+    ✅ CORRECT: subquery returns ONE value
+
+    SELECT title FROM books
+    WHERE price > (SELECT AVG(price) FROM books)    -- returns ONE value: 17.80
+                    │
+                    └── 17.80 — a single number, usable as a literal
+```
+
 ### `IN` — returns a set of values
 
 ```sql
@@ -82,6 +149,31 @@ ORDER BY title;
 
 **The inner query** returns a list of `author_id`s (one per American author).
 The outer `WHERE ... IN (...)` checks whether each book's `author_id` is in that list.
+
+### Visual — IN subquery: a list of values
+
+```
+    STEP 1 — inner query produces a LIST of author_ids
+
+    ┌─────────────────────────────────────────────┐
+    │ SELECT author_id FROM authors               │
+    │ WHERE country = 'USA'                       │
+    │ → { 4, 9, 11, 14 }   ← a SET of IDs         │
+    └─────────────────────────────────────────────┘
+                          │
+                          ▼
+    STEP 2 — outer query checks: is author_id in {4, 9, 11, 14}?
+
+    ┌─────────────────────────────────────────────┐
+    │ SELECT title FROM books                     │
+    │ WHERE author_id IN (4, 9, 11, 14)           │
+    └─────────────────────────────────────────────┘
+                          │
+                          ▼
+    RESULT — books by those authors
+    (book with author_id=4 → ✅
+     book with author_id=2 → ❌ excluded)
+```
 
 **`NOT IN`** — the opposite:
 
@@ -115,6 +207,24 @@ people write `SELECT *`). What matters is whether rows come back.
 This is a **correlated subquery** — the inner query references `b.book_id`
 from the outer query. We'll cover correlated subqueries fully in Section 4.
 
+### Visual — EXISTS: per-row check
+
+```
+    For EACH outer book b, the inner query runs with that book's id:
+
+    Outer: book 1 ("1984")          Inner: SELECT 1 FROM reviews WHERE book_id = 1
+                                    → 4 rows → EXISTS = TRUE → 1984 included ✅
+
+    Outer: book 2 ("Animal Farm")   Inner: SELECT 1 FROM reviews WHERE book_id = 2
+                                    → 1 row  → EXISTS = TRUE → Animal Farm included ✅
+
+    Outer: book 25 ("No Country")   Inner: SELECT 1 FROM reviews WHERE book_id = 25
+                                    → 1 row  → EXISTS = TRUE → included ✅
+
+    ⚠ KEY INSIGHT: EXISTS does NOT care WHAT the inner returns — only WHETHER
+    it returns anything at all. SELECT 1, SELECT *, SELECT r.review_id — all identical.
+```
+
 ---
 
 ## 2. Subquery in `SELECT` — A Per-Row Computation
@@ -139,6 +249,35 @@ value.
 
 **Why it's useful:** lets you compare each row to a global metric without a
 separate query.
+
+### Visual — the same value stamped onto every row
+
+```
+    STEP 1 — inner query runs ONCE, produces ONE value
+
+    ┌─────────────────────────────────────────────┐
+    │ SELECT ROUND(AVG(price), 2) FROM books      │
+    │ → 17.80                                     │
+    └─────────────────────────────────────────────┘
+                          │
+                          ▼
+    STEP 2 — the value is added as a column to every row
+
+    ┌──────────────────┬────────┬───────────┐
+    │ title            │ price  │ avg_price │
+    ├──────────────────┼────────┼───────────┤
+    │ 1984             │ 18.99  │ 17.80     │  ← same 17.80 on every row
+    │ Animal Farm      │ 12.50  │ 17.80     │  ← same
+    │ Pride & Prej.    │ 14.99  │ 17.80     │  ← same
+    │ Sense & Sens.    │ 13.75  │ 17.80     │  ← same
+    │ Sapiens          │ 25.99  │ 17.80     │  ← same
+    └──────────────────┴────────┴───────────┘
+                                        ↑
+                        this column is the subquery result,
+                        repeated on every row
+```
+
+**Why useful:** now you can compare — `price > avg_price` tells you "is this book above average?" — without a second query or a JOIN.
 
 ---
 
@@ -170,6 +309,72 @@ directly inside some places, or you want to filter on a computed column
 (`WHERE avg_price > 20`) that doesn't exist in the base table. Wrapping the
 query as a derived table gives you a **named result set** to `SELECT` from.
 
+### Visual — the derived table is a named temporary table
+
+```
+    STEP 1 — inner query produces a virtual table
+
+    ┌─────────────────────────────┐
+    │ SELECT genre, ROUND(AVG(price),2) │
+    │ FROM books GROUP BY genre         │
+    │ → genre | avg_price               │
+    └─────────────────────────────┘
+                    │
+                    │  "AS genre_stats" — names this virtual table
+                    ▼
+    ┌──────────────────────────────────────────┐
+    │ genre_stats (temporary — exists only     │
+    │              for this query)             │
+    ├────────────────────┬─────────────────────┤
+    │ genre              │ avg_price           │
+    ├────────────────────┼─────────────────────┤
+    │ Dystopian          │ 17.75               │
+    │ Non-fiction        │ 26.25               │
+    │ Sci-Fi             │ 19.33               │
+    │ …                  │ …                   │
+    └────────────────────┴─────────────────────┘
+                    │
+                    │  outer query queries this virtual table
+                    ▼
+    STEP 2 — outer query: SELECT ... FROM genre_stats ORDER BY avg_price DESC
+
+    ┌────────────────────┬───────────┐
+    │ genre              │ avg_price │
+    ├────────────────────┼───────────┤
+    │ Non-fiction        │ 26.25     │  ← sorted descending
+    │ Philosophical      │ 24.99     │
+    │ Psychological      │ 22.50     │
+    │ Magical Realism    │ 20.99     │
+    │ …                  │ …         │
+    └────────────────────┴───────────┘
+```
+
+**The mental model:** the derived table is **a temporary table that exists only for the duration of this query**. Like a staging area — the inner query computes, the outer query reads.
+
+### Visual — WHY you'd use a derived table
+
+```
+    ❌ This FAILS — you can't filter on an alias in WHERE
+
+    SELECT genre, ROUND(AVG(price), 2) AS avg_price
+    FROM books
+    WHERE avg_price > 20        ← ERROR: column "avg_price" does not exist
+    GROUP BY genre;
+
+    ✅ The fix: wrap the query, filter on the OUTER query's WHERE
+
+    SELECT genre, avg_price
+    FROM (
+        SELECT genre, ROUND(AVG(price), 2) AS avg_price
+        FROM books
+        GROUP BY genre
+    ) AS genre_stats
+    WHERE avg_price > 20        ← now avg_price is a COLUMN of the derived table
+    ORDER BY avg_price DESC;
+```
+
+**The killer use case:** `WHERE` cannot reference `SELECT` aliases — `WHERE` runs before `SELECT`. But `WHERE` on the **outer** query CAN reference **columns** of the derived table. That's what the derived table buys you.
+
 ---
 
 ## 4. Correlated Subqueries — When the Inner Query Depends on the Outer Row
@@ -198,12 +403,78 @@ price **within `b`'s genre** (because `WHERE b2.genre = b.genre` ties the inner
 query to the outer row). The outer `WHERE` then keeps the book if its price is
 above that genre average.
 
+### Visual — THIS IS THE KEY DIAGRAM
+
+```
+    CORRELATED SUBQUERY: inner query runs ONCE PER OUTER ROW
+
+    Outer row 1:  1984 (genre=Dystopian, price=18.99)
+       │
+       └──▶ inner query runs with b.genre = 'Dystopian':
+            SELECT AVG(price) FROM books WHERE genre = 'Dystopian'
+            → 17.745
+       │
+       └──▶ 18.99 > 17.745? → TRUE → 1984 included ✅
+
+    Outer row 2:  Handmaid's Tale (genre=Dystopian, price=16.50)
+       │
+       └──▶ inner query runs AGAIN with b.genre = 'Dystopian':
+            SELECT AVG(price) FROM books WHERE genre = 'Dystopian'
+            → 17.745
+       │
+       └──▶ 16.50 > 17.745? → FALSE → excluded ❌
+
+    Outer row 3:  Sapiens (genre=Non-fiction, price=25.99)
+       │
+       └──▶ inner query runs AGAIN with b.genre = 'Non-fiction':
+            SELECT AVG(price) FROM books WHERE genre = 'Non-fiction'
+            → 26.245                     ← DIFFERENT average!
+       │
+       └──▶ 25.99 > 26.245? → FALSE → excluded ❌
+
+    Outer row 4:  Homo Deus (genre=Non-fiction, price=26.50)
+       │
+       └──▶ inner query runs AGAIN with b.genre = 'Non-fiction':
+            SELECT AVG(price) FROM books WHERE genre = 'Non-fiction'
+            → 26.245
+       │
+       └──▶ 26.50 > 26.245? → TRUE → included ✅
+
+    ⚠ THE SUBQUERY RESULT IS DIFFERENT FOR EACH OUTER ROW.
+    That's what "correlated" means — the inner query DEPENDS on the outer row.
+```
+
 **Contrast with a scalar subquery:**
 
 | Type | Inner query runs | Depends on outer row? |
 |:---|:---|:---|
 | **Scalar** | Once | ❌ No |
 | **Correlated** | Once **per outer row** | ✅ Yes |
+
+### Visual — scalar vs correlated, side by side
+
+```
+    SCALAR (uncorrelated)                        CORRELATED
+    ════════════════════════                     ════════════════════════
+
+    SELECT title, price FROM books               SELECT b.title FROM books b
+    WHERE price > (                              WHERE b.price > (
+      SELECT AVG(price) FROM books    ← ONCE        SELECT AVG(price) FROM books b2
+    );                                              WHERE b2.genre = b.genre  ← PER ROW
+                                                 );
+
+    Inner runs: 1 time                           Inner runs: N times (one per book)
+
+    Result same for every row?                   Result different per row?
+    YES — one global average                     YES — each row's own genre average
+
+    ┌───────────┐                                ┌───────────┐
+    │ avg=17.80 │                                │ avg=Dystopian=17.75 │
+    │ (for ALL  │                                │ avg=Sci-Fi=19.33    │
+    │  rows)    │                                │ avg=Non-fiction=26.25│
+    └───────────┘                                └─────────────────────┘
+                                                 (different per row!)
+```
 
 **Performance note:** correlated subqueries can be **slow** — they run once
 per outer row, so N rows × 1 inner query = N inner queries. For large tables,
@@ -233,6 +504,31 @@ WHERE EXISTS (
 `EXISTS` stops as soon as it finds **one** match — usually faster than `IN` for
 large sets.
 
+### Visual — EXISTS stops at the first match
+
+```
+    For EACH outer book b, check "does at least one USA customer review exist?"
+
+    Outer: 1984 (book_id=1)
+       │
+       └──▶ inner query looks for: reviews WHERE book_id=1 AND country='USA'
+            ├── review 1: customer 1 (USA) ✅ → EXISTS short-circuits → TRUE
+            │   (never checks reviews 2, 3, 4 — stops at first match!)
+            │
+            └── 1984 included ✅
+
+    Outer: book with NO USA reviews
+       │
+       └──▶ inner query looks through all reviews for book_id
+            ├── review: customer 11 (UK) — country≠USA → skip
+            ├── review: customer 15 (Japan) — country≠USA → skip
+            ├── ... none match ...
+            └── 0 matches → EXISTS = FALSE → book excluded ❌
+
+    ⚠ Short-circuit: EXISTS returns TRUE the MOMENT it finds one row.
+      That's why it's often faster than IN for large sets.
+```
+
 ---
 
 ## 5. Subquery in `HAVING` — Filter Groups by a Computed Value
@@ -256,13 +552,81 @@ ORDER BY num_books DESC;
 
 **What it does:** finds authors who have **more books than the average author**.
 
-**Step by step:**
+### Visual — three levels of nesting, inside-out
 
-1. **Innermost query** — `SELECT COUNT(*) AS book_count FROM bookstore.books GROUP BY author_id` — counts books per author. Result: a list like `{2, 1, 2, 2, 2, ...}` (25 rows, one per author).
-2. **Middle query** — `SELECT AVG(book_count) FROM (...)` — averages those counts. Result: one number.
-3. **Outer query** — `GROUP BY author_id` then `HAVING COUNT(*) > avg` — keeps only authors with more than the average.
+```
+    Query structure (innermost → outermost):
+
+    LEVEL 3 (innermost):  SELECT COUNT(*) AS book_count
+                          FROM books GROUP BY author_id
+                          → per-author book counts: {2, 1, 2, 2, 3, ...}
+
+    LEVEL 2 (middle):     SELECT AVG(book_count) FROM (LEVEL 3) AS per_author
+                          → one number: 1.67 (average books per author)
+
+    LEVEL 1 (outer):      SELECT author_id, COUNT(*)
+                          FROM books GROUP BY author_id
+                          HAVING COUNT(*) > 1.67
+                          → authors with MORE than 1.67 books (= 2+)
+
+    EXECUTION ORDER — inside-out:
+
+    ┌────────────────────────────────────────────────┐
+    │ 1. Compute per-author counts (innermost)       │
+    │    {Orwell: 2, Austen: 2, Murakami: 2, ...}    │
+    └────────────────────────────────────────────────┘
+                        │
+                        ▼
+    ┌────────────────────────────────────────────────┐
+    │ 2. Average those counts → 1.67                 │
+    └────────────────────────────────────────────────┘
+                        │
+                        ▼
+    ┌────────────────────────────────────────────────┐
+    │ 3. Outer GROUP BY → for each author, count     │
+    │    Keep only authors where count > 1.67         │
+    └────────────────────────────────────────────────┘
+                        │
+                        ▼
+    RESULT: authors with 2+ books
+    ┌───────────┬────────────┐
+    │ author_id │ num_books  │
+    ├───────────┼────────────┤
+    │ 1         │ 2          │  ← Orwell: 2 > 1.67 ✅
+    │ 2         │ 2          │  ← Austen: 2 > 1.67 ✅
+    │ 5         │ 2          │  ← Murakami: 2 > 1.67 ✅
+    │ 7         │ 2          │  ← Dostoevsky: 2 > 1.67 ✅
+    │ …         │ …          │
+    └───────────┴────────────┘
+```
 
 **Key point:** `HAVING` can't reference a subquery directly in the `SELECT` list — but it **can** reference a subquery in its own `HAVING` condition. That's what makes this work.
+
+### Visual — WHERE vs HAVING with a subquery
+
+```
+    WHERE  — filters ROWS      (before grouping)
+    HAVING — filters GROUPS    (after grouping)
+
+    ┌──────────────────────────────────────────────────────┐
+    │ FROM books                                            │
+    │   │                                                    │
+    │   ▼                                                    │
+    │ WHERE  ← subquery here filters ROWS  (e.g. price > 15)│
+    │   │                                                    │
+    │   ▼                                                    │
+    │ GROUP BY author_id                                     │
+    │   │                                                    │
+    │   ▼                                                    │
+    │ HAVING  ← subquery here filters GROUPS (e.g. COUNT > avg)│
+    │   │                                                    │
+    │   ▼                                                    │
+    │ SELECT ...                                             │
+    └──────────────────────────────────────────────────────┘
+
+    The HAVING subquery compares an AGGREGATE (COUNT(*)) against
+    a computed threshold (AVG of counts) — only HAVING can do that.
+```
 
 ---
 
@@ -278,6 +642,25 @@ Both filter by "does this value exist in some set?" — but they behave differen
 | **Reads as** | *"is this value in that list?"* | *"does there exist a row that matches?"* |
 | **Correlation** | Uncorrelated (usually) | Correlated (usually) |
 
+### Visual — IN vs EXISTS mental model
+
+```
+    IN — "is x in this LIST?"              EXISTS — "does a row exist?"
+
+    ┌─────────────────────────┐             ┌─────────────────────────┐
+    │ x IN (a, b, c)          │             │ EXISTS (                │
+    │                         │             │   SELECT 1 FROM t       │
+    │ x = a? → true           │             │   WHERE t.k = x         │
+    │ x = b? → true           │             │ )                       │
+    │ x = c? → true           │             │                         │
+    │ else → false            │             │ does ANY row match?     │
+    │                         │             │ → true / false          │
+    └─────────────────────────┘             └─────────────────────────┘
+
+    "Is this value among those values?"    "Is there at least one row
+                                            whose key equals this?"
+```
+
 ### The `NOT IN` + `NULL` trap
 
 ```sql
@@ -289,6 +672,35 @@ WHERE author_id NOT IN (SELECT author_id FROM bookstore.authors);
 
 **What goes wrong:** if the inner query returns a `NULL`, then `author_id NOT IN (list, NULL)` evaluates to `NULL` for every row — and `WHERE` drops all `NULL` rows. **Result: 0 rows.**
 
+### Visual — why NULL poisons NOT IN
+
+```
+    Suppose authors table has author_ids: {1, 2, 3, NULL}
+
+    Inner query returns: {1, 2, 3, NULL}
+
+    Now check book with author_id = 4:
+      4 NOT IN (1, 2, 3, NULL)
+      → 4≠1 AND 4≠2 AND 4≠3 AND 4≠NULL
+      → TRUE AND TRUE AND TRUE AND NULL
+      → NULL          ← NOT TRUE!  WHERE drops it
+
+    Now check book with author_id = 1:
+      1 NOT IN (1, 2, 3, NULL)
+      → 1≠1 → FALSE → short-circuits to FALSE
+      → FALSE         ← also dropped
+
+    Now check book with author_id = 2:
+      2 NOT IN (1, 2, 3, NULL)
+      → 2≠1 AND 2≠2 → FALSE → short-circuits
+      → FALSE
+
+    RESULT: EVERY book evaluated to NULL or FALSE → 0 rows returned ❌
+
+    ⚠ The NULL in the list makes NOT IN ALWAYS false or NULL — never true.
+      So NOT IN returns NOTHING. This is the #1 "NOT IN returns 0 rows" bug.
+```
+
 **`NOT EXISTS` is safer:**
 
 ```sql
@@ -298,6 +710,28 @@ FROM bookstore.books b
 WHERE NOT EXISTS (
     SELECT 1 FROM bookstore.authors a WHERE a.author_id = b.author_id
 );
+```
+
+### Visual — NOT EXISTS handles NULLs fine
+
+```
+    NOT EXISTS (SELECT 1 FROM authors a WHERE a.author_id = b.author_id)
+
+    For book with author_id = 4:
+      Does a row exist with a.author_id = 4?
+      Look through authors {1, 2, 3, NULL}:
+        author_id=1? No. author_id=2? No. author_id=3? No. author_id=NULL?
+        NULL = 4 → NULL (unknown) → not a match
+      → No match → NOT EXISTS = TRUE → book INCLUDED ✅
+
+    For book with author_id = 1:
+      Does a row exist with a.author_id = 1?
+      Yes (author_id=1) → EXISTS = TRUE → NOT EXISTS = FALSE → excluded
+      ✅ Correct
+
+    ⚠ NOT EXISTS doesn't compare against a list — it asks "does a matching
+      row exist?" NULL author_ids simply don't match, but they don't poison
+      the result the way NOT IN does.
 ```
 
 **`NOT EXISTS` only checks existence** — it doesn't care about `NULL` in the
@@ -350,6 +784,7 @@ This lesson has a matching SQL file:
 📄 **`sql/13_subqueries.sql`**
 
 It walks through every subquery position against the `bookstore` data.
+
 
 ## 🧩 Concepts Introduced
 

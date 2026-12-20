@@ -20,6 +20,59 @@ not placed side by side (that's what joins do).
 
 **Think of it as:** *"run query A, run query B, then combine their row sets."*
 
+### Visual — stacking rows, not joining columns
+
+```
+    JOIN (Lesson 17) — side by side, adds COLUMNS
+
+    Query A (books)              Query B (authors)
+    ┌────┬──────────┐            ┌───────────┬───────────┐
+    │ id │ title    │            │ author_id │ last_name │
+    ├────┼──────────┤            ├───────────┼───────────┤
+    │ 1  │ 1984     │            │ 1         │ Orwell    │
+    │ 2  │ Animal   │            │ 2         │ Austen    │
+    └────┴──────────┘            └───────────┴───────────┘
+              │                              │
+              └──────────────┬───────────────┘
+                             ▼
+    ┌────┬──────────┬───────────┬───────────┐
+    │ id │ title    │ author_id │ last_name │   ← columns merged
+    ├────┼──────────┼───────────┼───────────┤
+    │ 1  │ 1984     │ 1         │ Orwell    │
+    │ 2  │ Animal   │ 2         │ Austen    │
+    └────┴──────────┴───────────┴───────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    UNION (Lesson 18) — vertical stacking, adds ROWS
+
+    Query A: Sci-Fi books              Query B: Books priced > 20
+    ┌──────────────────┐               ┌──────────────────┐
+    │ title            │               │ title            │
+    ├──────────────────┤               ├──────────────────┤
+    │ Left Hand Darkn. │               │ Sapiens          │
+    │ Dispossessed     │               │ Homo Deus        │
+    │ Oryx and Crake   │               │ Crime & Punish.  │
+    └──────────────────┘               └──────────────────┘
+              │                              │
+              └──────────────┬───────────────┘
+                             ▼
+    ┌──────────────────┐
+    │ title            │
+    ├──────────────────┤
+    │ Left Hand Darkn. │  ← from Query A
+    │ Dispossessed     │  ← from Query A
+    │ Oryx and Crake   │  ← from Query A
+    │ Sapiens          │  ← from Query B
+    │ Homo Deus        │  ← from Query B
+    │ Crime & Punish.  │  ← from Query B
+    └──────────────────┘
+
+    ⚠ JOIN = side-by-side columns.  UNION = stacked rows.
+```
+
+**The key distinction:** joins **pair** rows from different tables. Set operators **combine** rows from different queries — same shape, stacked.
+
 ---
 
 ## 📖 The Three Set Operators
@@ -32,6 +85,48 @@ not placed side by side (that's what joins do).
 | **`EXCEPT`** | Rows in the **first** query but not the **second** |
 
 Each operator takes two `SELECT` statements and produces one result.
+
+### Visual — the four operators as Venn diagrams
+
+```
+    ════════════════════════════════════════════════════════════════
+
+    A = {1, 2, 3, 4}          B = {3, 4, 5, 6}
+
+    A ∪ B (UNION)             A ∩ B (INTERSECT)
+    ┌─────────────────┐       ┌─────────────────┐
+    │  A       B      │       │  A       B      │
+    │  ┌──┐   ┌──┐    │       │  ┌──┐   ┌──┐    │
+    │  │1 │   │  │    │       │  │  │   │  │    │
+    │  │2 │┌──┤5 │    │       │  │  │┌──┤  │    │
+    │  │3 ││34│6 │    │       │  │  ││34│  │    │  ← only the overlap
+    │  └──┘└──└──┘    │       │  └──┘└──└──┘    │
+    │  union =        │       │  intersect =    │
+    │  {1,2,3,4,5,6}  │       │  {3,4}          │
+    └─────────────────┘       └─────────────────┘
+    A ∪ B — everything in     A ∩ B — only rows in
+    either circle             BOTH circles
+
+    ────────────────────────────────────────────────────────────────
+
+    A - B (EXCEPT)            B - A (EXCEPT reversed)
+    ┌─────────────────┐       ┌─────────────────┐
+    │  A       B      │       │  A       B      │
+    │  ┌──┐   ┌──┐    │       │  ┌──┐   ┌──┐    │
+    │  │1 │   │  │    │       │  │  │   │  │    │
+    │  │2 │┌──┤5 │    │       │  │  │┌──┤5 │    │
+    │  │3 ││  │6 │    │       │  │  ││  │6 │    │
+    │  └──┘└──└──┘    │       │  └──┘└──└──┘    │
+    │  only left =    │       │  only right =   │
+    │  {1,2}          │       │  {5,6}          │
+    └─────────────────┘       └─────────────────┘
+    A except B — left         B except A — right
+    circle minus overlap      circle minus overlap
+
+    ⚠ EXCEPT is directional — A EXCEPT B ≠ B EXCEPT A
+```
+
+**Three of the four operators deduplicate** (`UNION`, `INTERSECT`, `EXCEPT`). Only `UNION ALL` keeps duplicates.
 
 ---
 
@@ -54,16 +149,44 @@ SELECT title, price FROM bookstore.books WHERE genre = 'Dystopian';
 
 Both `SELECT`s have 2 columns: `(VARCHAR, NUMERIC)`. Types match. Column names come from the first query — `title`, `price`.
 
-### Example — invalid
+### Visual — column alignment must match
 
-```sql
--- ❌ Different column counts
-SELECT title FROM bookstore.books
-UNION
-SELECT title, price FROM bookstore.books;
 ```
+    ✅ VALID — same shape, same types
 
-Postgres errors: *"each UNION query must have the same number of columns."*
+    Query A:  SELECT title, price ...      Query B:  SELECT title, price ...
+              ┌────────────┬────────┐                  ┌────────────┬────────┐
+              │ VARCHAR    │ NUMERIC│                  │ VARCHAR    │ NUMERIC│
+              └────────────┴────────┘                  └────────────┴────────┘
+                              │                                    │
+                              └──────────────┬─────────────────────┘
+                                             ▼
+                            column 1 = VARCHAR, column 2 = NUMERIC
+                            → aligned, types match ✅
+
+    ❌ INVALID — different column count
+
+    Query A:  SELECT title ...              Query B:  SELECT title, price ...
+              ┌────────────┐                          ┌────────────┬────────┐
+              │ VARCHAR    │                          │ VARCHAR    │ NUMERIC│
+              └────────────┘                          └────────────┴────────┘
+                              │                                    │
+                              └──────────────┬─────────────────────┘
+                                             ▼
+                            ERROR: each UNION query must have
+                            the same number of columns
+
+    ❌ INVALID — incompatible types
+
+    Query A:  SELECT price ...              Query B:  SELECT title ...
+              ┌────────────┐                          ┌────────────┐
+              │ NUMERIC    │                          │ VARCHAR    │
+              └────────────┘                          └────────────┘
+                                             │
+                                             ▼
+                            ERROR: UNION types numeric and character
+                            varying cannot be matched
+```
 
 ---
 
@@ -79,6 +202,47 @@ ORDER BY title;
 **What it does:** returns every title that is either Sci-Fi or Dystopian — **once**. If a book appeared in both queries (impossible here since a book has one genre, but hypothetically), it would show up **once**.
 
 **`UNION` deduplicates** — it compares **full rows** (all columns), and drops exact duplicates.
+
+### Visual — UNION deduplicates
+
+```
+    Query A: Sci-Fi books        Query B: Books priced > 20
+    ┌──────────────────┐         ┌──────────────────┐
+    │ Left Hand Darkn. │         │ Sapiens          │
+    │ Dispossessed     │         │ Homo Deus        │
+    │ Oryx and Crake   │         │ Crime & Punish.  │
+    └──────────────────┘         └──────────────────┘
+
+    Stack both results:
+
+    ┌──────────────────┐
+    │ Left Hand Darkn. │  ← Query A
+    │ Dispossessed     │  ← Query A
+    │ Oryx and Crake   │  ← Query A
+    │ Sapiens          │  ← Query B
+    │ Homo Deus        │  ← Query B
+    │ Crime & Punish.  │  ← Query B
+    └──────────────────┘
+
+    Now imagine Query A and Query B both returned "Dune" (duplicate):
+    ┌──────────────────┐
+    │ Left Hand Darkn. │
+    │ Dune             │  ← from A
+    │ Dune             │  ← from B
+    │ Dispossessed     │
+    └──────────────────┘
+           │
+           │  UNION — dedup: compare full rows, remove EXACT duplicates
+           ▼
+    ┌──────────────────┐
+    │ Left Hand Darkn. │
+    │ Dune             │  ← appears ONCE
+    │ Dispossessed     │
+    └──────────────────┘
+
+    ⚠ Deduplication requires comparing every row against every other row
+      → UNION has a SORT step internally → slower than UNION ALL
+```
 
 ### Why `UNION` removes duplicates
 
@@ -100,6 +264,39 @@ ORDER BY title;
 **What it does:** returns **every row from both queries** — **without deduplication**.
 
 **When to use:** when you **know** there are no duplicates (e.g. the two `WHERE` clauses are mutually exclusive), or when duplicates are **intentional** (e.g. `UNION ALL` of "Sales this year" + "Sales last year" — both counts matter even if amounts match).
+
+### Visual — UNION ALL skips the dedup step
+
+```
+    Query A: Sci-Fi books        Query B: Books priced > 20
+    ┌──────────────────┐         ┌──────────────────┐
+    │ Left Hand Darkn. │         │ Sapiens          │
+    │ Dispossessed     │         │ Homo Deus        │
+    │ Oryx and Crake   │         │ Crime & Punish.  │
+    └──────────────────┘         └──────────────────┘
+           │                              │
+           └──────────────┬───────────────┘
+                          │
+             UNION ALL — just APPEND, no sort, no dedup
+                          │
+                          ▼
+    ┌──────────────────┐
+    │ Left Hand Darkn. │  ← from A
+    │ Dispossessed     │  ← from A
+    │ Oryx and Crake   │  ← from A
+    │ Sapiens          │  ← from B
+    │ Homo Deus        │  ← from B
+    │ Crime & Punish.  │  ← from B
+    └──────────────────┘
+
+    No sorting, no duplicate-checking → FASTER
+
+    If both queries returned "Dune":
+    ┌──────────────────┐
+    │ Dune             │  ← from A  ← KEPT
+    │ Dune             │  ← from B  ← KEPT (duplicate!)
+    └──────────────────┘
+```
 
 ### Performance
 
@@ -132,6 +329,43 @@ ORDER BY title;
 **`INTERSECT` deduplicates** — same as `UNION`. Each book appears **once** even if multiple reviews are 5-star.
 
 **`INTERSECT ALL`** — Postgres 15+ supports keeping duplicates. Rarely used.
+
+### Visual — INTERSECT is the overlap
+
+```
+    Query A: Books above avg price      Query B: Books with 5-star reviews
+    ┌──────────────────┐                ┌──────────────────┐
+    │ Sapiens          │                │ 1984             │
+    │ Homo Deus        │                │ Sapiens          │
+    │ 1984             │                │ Homo Deus        │
+    │ Crime & Punish.  │                │ The Handmaid's   │
+    │ The Handmaid's   │                │ Beloved          │
+    └──────────────────┘                └──────────────────┘
+
+    Stack A (left) and B (right):
+              │       │
+              │       │
+    ┌─────────┴───────┴──────┐
+    │  A only   │ A ∩ B      │  B only
+    ├───────────┼────────────┼───────────┐
+    │ Crime & P │ 1984       │ Beloved   │
+    │           │ Sapiens    │           │
+    │           │ Homo Deus  │           │
+    │           │ Handmaid's │           │
+    └───────────┴────────────┴───────────┘
+
+    INTERSECT — keep only A ∩ B (the overlap)
+
+    ┌──────────────────┐
+    │ 1984             │
+    │ Sapiens          │
+    │ Homo Deus        │
+    │ The Handmaid's   │
+    └──────────────────┘
+
+    ⚠ Each book appears ONCE even if it had multiple 5-star reviews
+      (INTERSECT deduplicates like UNION)
+```
 
 ### When to use
 
@@ -168,6 +402,57 @@ ORDER BY title;
 
 **`EXCEPT` deduplicates** — same as `UNION` and `INTERSECT`.
 
+### Visual — EXCEPT is directional
+
+```
+    Query A: Books above avg price      Query B: Books with 5-star reviews
+    ┌──────────────────┐                ┌──────────────────┐
+    │ Sapiens          │                │ 1984             │
+    │ Homo Deus        │                │ Sapiens          │
+    │ 1984             │                │ Homo Deus        │
+    │ Crime & Punish.  │                │ The Handmaid's   │
+    │ The Handmaid's   │                │ Beloved          │
+    └──────────────────┘                └──────────────────┘
+
+    A EXCEPT B — left circle MINUS overlap
+
+    ┌─────────┬────────────┬─────────┐
+    │  A only │ A ∩ B      │ B only  │
+    ├─────────┼────────────┼─────────┤
+    │ Crime & P│ 1984      │ Beloved │
+    │         │ Sapiens    │         │
+    │         │ Homo Deus  │         │
+    │         │ Handmaid's │         │
+    └─────────┴────────────┴─────────┘
+         ▲
+         │  EXCEPT keeps these rows ONLY
+
+    ┌──────────────────┐
+    │ Crime & Punish.  │  ← from A, NOT in B
+    └──────────────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    B EXCEPT A — right circle MINUS overlap
+
+    ┌─────────┬────────────┬─────────┐
+    │  A only │ A ∩ B      │ B only  │
+    ├─────────┼────────────┼─────────┤
+    │ Crime & P│ 1984      │ Beloved │
+    │         │ Sapiens    │         │
+    │         │ Homo Deus  │         │
+    │         │ Handmaid's │         │
+    └─────────┴────────────┴─────────┘
+                              ▲
+                              │  EXCEPT keeps these rows ONLY
+
+    ┌──────────────────┐
+    │ Beloved          │  ← from B, NOT in A
+    └──────────────────┘
+
+    ⚠ Direction matters! A EXCEPT B ≠ B EXCEPT A
+```
+
 ### When to use
 
 `EXCEPT` is the **anti-join in set-operator form**:
@@ -176,6 +461,51 @@ ORDER BY title;
 - *"Products in the catalog but never ordered"*
 
 You saw the anti-join in Lesson 17 via `LEFT JOIN ... WHERE right.id IS NULL` and `NOT EXISTS`. **`EXCEPT` is often the cleanest version** — because it reads exactly like the requirement.
+
+### Visual — three anti-join methods, same result
+
+```
+    Goal: "customers who have never ordered"
+
+    METHOD 1 — LEFT JOIN ... IS NULL          (Lesson 17)
+
+    ┌──────────┬────────┬──────────┐
+    │ cust     │ name   │ order_id │
+    ├──────────┼────────┼──────────┤
+    │ 1        │ Alice  │ 101      │
+    │ 2        │ Bob    │ 102      │
+    │ 3        │ Carol  │ NULL     │  ← kept
+    └──────────┴────────┴──────────┘
+                    │  WHERE order_id IS NULL
+                    ▼
+                Carol
+
+    METHOD 2 — NOT EXISTS                     (Lesson 16)
+
+    For each customer, check: does an order exist?
+    → Carol: no → kept
+    → Alice: yes → excluded
+    → Bob: yes → excluded
+                Carol
+
+    METHOD 3 — EXCEPT                         (Lesson 18)
+
+    Customers  MINUS  (customers who ordered)
+
+    ┌────────────────┐    ┌───────────────────────┐
+    │ {Alice,Bob,    │ −  │ {Alice, Bob}         │
+    │  Carol}        │    │ (customers with       │
+    │                │    │  orders)              │
+    └────────────────┘    └───────────────────────┘
+                    ▼
+                {Carol}
+
+    ⚠ All three give the SAME answer. Choose by readability.
+
+    EXCEPT reads most directly:  "customers, minus those who ordered"
+```
+
+**In `bookstore_db`:** all 20 customers have ordered, so **all three queries return 0 rows**. The queries are correct — the data just has no zero-order customer.
 
 **Caveat:** `EXCEPT` compares **full rows** — all columns. If you `SELECT customer_id, first_name`, `EXCEPT` will consider a customer different if any column differs. If you only want to compare on one column:
 
@@ -189,6 +519,32 @@ SELECT customer_id FROM bookstore.reviews;
 SELECT customer_id, first_name FROM bookstore.customers
 EXCEPT
 SELECT customer_id, first_name FROM bookstore.reviews;
+```
+
+### Visual — EXCEPT compares full rows
+
+```
+    Query A: SELECT customer_id, first_name FROM customers
+    ┌──────┬────────────┐
+    │ id   │ first_name │
+    ├──────┼────────────┤
+    │ 1    │ Alice      │
+    │ 2    │ Bob        │
+    └──────┴────────────┘
+
+    Query B: SELECT customer_id, first_name FROM reviews
+    ┌──────┬────────────┐
+    │ id   │ first_name │
+    ├──────┼────────────┤
+    │ 1    │ Alice      │  ← EXACT match → removed
+    │ 1    │ ALICE      │  ← different (case!) → kept as different
+    └──────┴────────────┘
+
+    Result:  (1, 'ALICE'), (2, 'Bob')
+    ⚠ If you only wanted to compare customer_id, SELECT only customer_id:
+        Query A: SELECT customer_id FROM customers    → {1, 2}
+        Query B: SELECT customer_id FROM reviews      → {1}
+        A EXCEPT B → {2}
 ```
 
 **Rule of thumb:** `EXCEPT` compares **whole rows**. `SELECT` only the columns you want to compare.
@@ -228,6 +584,50 @@ ORDER BY title;
 
 **`LIMIT`** — same pattern: applies to the combined result, goes at the end.
 
+### Visual — ORDER BY runs on the combined result
+
+```
+    SELECT title ... WHERE genre='Sci-Fi'     ┐
+    UNION                                      │  combine
+    SELECT title ... WHERE genre='Dystopian'  ┘
+    ORDER BY title                             ← sort the combined result
+    LIMIT 5                                    ← take first 5
+
+    ✗ Can't sort each query separately
+    ✗ Can't sort inside the first SELECT
+
+    ✅ Sort the FINAL combined set — ORDER BY at the end
+
+    ┌─────────────────────────┐
+    │ Combined result:        │
+    │ Animal Farm             │
+    │ Dispossessed            │
+    │ Handmaid's Tale         │
+    │ Left Hand of Darkness   │
+    │ 1984                    │
+    │ Oryx and Crake          │
+    └─────────────────────────┘
+              │ ORDER BY title
+              ▼
+    ┌─────────────────────────┐
+    │ 1984                    │
+    │ Animal Farm             │
+    │ Dispossessed            │
+    │ Handmaid's Tale         │
+    │ Left Hand of Darkness   │
+    │ Oryx and Crake          │
+    └─────────────────────────┘
+              │ LIMIT 5
+              ▼
+    ┌─────────────────────────┐
+    │ 1984                    │
+    │ Animal Farm             │
+    │ Dispossessed            │
+    │ Handmaid's Tale         │
+    │ Left Hand of Darkness   │
+    └─────────────────────────┘
+```
+
 ---
 
 ## 7. `UNION` vs `JOIN` — When to Use Which
@@ -262,6 +662,28 @@ SELECT title FROM bookstore.books WHERE genre = 'Dystopian';
 **They answer different questions.** Join = "pair columns from different tables."
 Union = "stack row sets from different queries."
 
+### Visual — join vs union questions
+
+```
+    JOIN — "What author wrote this book?"
+    ┌────────────┬───────────┐
+    │ book       │ author    │
+    ├────────────┼───────────┤
+    │ 1984       │ Orwell    │  ← one row per book
+    │ Animal Fm. │ Orwell    │     with the author attached
+    └────────────┴───────────┘
+
+    UNION — "Which books are Sci-Fi OR Dystopian?"
+    ┌────────────┐
+    │ book       │
+    ├────────────┤
+    │ Left Hand  │  ← Sci-Fi books
+    │ Dispossess.│
+    │ 1984       │  ← Dystopian books
+    │ Handmaid's │
+    └────────────┘
+```
+
 ---
 
 ## 8. `UNION` With `CASE` — A Real Pattern
@@ -279,6 +701,39 @@ ORDER BY category, title;
 
 **Why `UNION ALL`:** the two queries are **mutually exclusive** (a book has one genre). No duplicates possible.
 
+### Visual — label column tags the source
+
+```
+    Query A: SELECT 'Sci-Fi' AS category, title FROM books WHERE genre='Sci-Fi'
+    ┌───────────┬──────────────────┐
+    │ category  │ title            │
+    ├───────────┼──────────────────┤
+    │ Sci-Fi    │ Left Hand of ... │
+    │ Sci-Fi    │ Dispossessed     │
+    │ Sci-Fi    │ Oryx and Crake   │
+    └───────────┴──────────────────┘
+
+    Query B: SELECT 'Dystopian' AS category, title FROM books WHERE genre='Dystopian'
+    ┌───────────┬──────────────────┐
+    │ category  │ title            │
+    ├───────────┼──────────────────┤
+    │ Dystopian │ 1984             │
+    │ Dystopian │ Handmaid's Tale  │
+    └───────────┴──────────────────┘
+
+    UNION ALL + ORDER BY category, title:
+
+    ┌───────────┬──────────────────┐
+    │ category  │ title            │
+    ├───────────┼──────────────────┤
+    │ Dystopian │ 1984             │  ← tagged 'Dystopian'
+    │ Dystopian │ Handmaid's Tale  │
+    │ Sci-Fi    │ Dispossessed     │  ← tagged 'Sci-Fi'
+    │ Sci-Fi    │ Left Hand of ... │
+    │ Sci-Fi    │ Oryx and Crake   │
+    └───────────┴──────────────────┘
+```
+
 **Alternative** using `CASE` in one query:
 
 ```sql
@@ -289,6 +744,26 @@ ORDER BY category, title;
 ```
 
 **Simpler.** But the `UNION ALL` version scales — you can combine **arbitrarily many** categories, each with its own `WHERE` condition.
+
+### Visual — one query with CASE vs UNION ALL
+
+```
+    ONE QUERY (CASE)                        UNION ALL (multiple filters)
+    ════════════════════                    ═══════════════════════════
+
+    SELECT genre AS category, title         SELECT 'Sci-Fi' AS category, title
+    FROM books                              FROM books WHERE genre='Sci-Fi'
+    WHERE genre IN ('Sci-Fi','Dystopian')   UNION ALL
+    ORDER BY category, title                SELECT 'Dystopian' AS category, title
+                                            FROM books WHERE genre='Dystopian'
+                                            UNION ALL
+                                            SELECT 'Fantasy' AS category, title   ← easy to add
+                                            FROM books WHERE genre='Fantasy'
+                                            ORDER BY category, title
+
+    Simpler for 2–3 categories              Scales to N categories
+    Can't easily add more filters            Each filter is explicit
+```
 
 ---
 
@@ -358,11 +833,74 @@ EXCEPT
 
 Now the order is explicit.
 
+### Visual — precedence: INTERSECT binds tighter
+
+```
+    EXPRESSION:  A UNION B INTERSECT C
+
+    WITHOUT parentheses — INTERSECT evaluated first:
+
+    Parsed as:   A UNION (B INTERSECT C)
+
+    ┌────┐    ┌────┐    ┌────┐
+    │ A  │    │ B  │    │ C  │
+    └────┘    └────┘    └────┘
+                  │      │
+                  └──┬───┘
+                     ▼
+              ┌──────────────┐
+              │ B ∩ C        │  ← first
+              └──────────────┘
+                     │
+         ┌───────────┴───────────┐
+         ▼                       ▼
+      ┌──────┐             ┌──────────┐
+      │ A    │  ∪          │ B ∩ C    │  ← then
+      └──────┘             └──────────┘
+
+    ⚠ If you meant (A UNION B) EXCEPT C, you MUST add parentheses:
+      (A UNION B) EXCEPT C
+```
+
 **Rule of thumb:** if you're mixing `UNION` / `INTERSECT` / `EXCEPT`, add parentheses. Same logic as "parenthesize `AND`/`OR`" from Lesson 9.
 
 ---
 
 ## 📖 Set Operators Cheat Sheet
+
+```
+    ═══════════════════════════════════════════════════════════════════
+
+    UNION          — everything in A or B, DEDUPLICATED
+    ┌─────────────────┐
+    │  A       B      │
+    │  ┌──┐   ┌──┐    │
+    │  │██│   │██│    │
+    │  │██│███│██│    │
+    │  └──┘   └──┘    │
+    └─────────────────┘
+
+    UNION ALL      — everything in A or B, WITH DUPLICATES
+    (same shape, but duplicates kept — just append)
+
+    INTERSECT      — ONLY rows in BOTH A and B
+    ┌─────────────────┐
+    │  A       B      │
+    │  ┌──┐   ┌──┐    │
+    │  │  │   │  │    │
+    │  │  │███│  │    │  ← overlap only
+    │  └──┘   └──┘    │
+    └─────────────────┘
+
+    EXCEPT         — rows in A but NOT in B (directional!)
+    ┌─────────────────┐
+    │  A       B      │
+    │  ┌──┐   ┌──┐    │
+    │  │██│   │  │    │  ← A-only only
+    │  │██│   │  │    │
+    │  └──┘   └──┘    │
+    └─────────────────┘
+```
 
 | Operator | Keeps | Removes duplicates? | Read as |
 |:---|:---|:---|:---|
@@ -415,95 +953,6 @@ This lesson has a matching SQL file:
 
 📄 **`sql/15_set_operators.sql`**
 
-### Block 1 — `UNION`
-
-```sql
-SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION
-SELECT title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY title;
-```
-
-### Block 2 — `UNION ALL`
-
-```sql
-SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY title;
-```
-
-### Block 3 — `INTERSECT`
-
-```sql
-SELECT b.title
-FROM bookstore.books b
-WHERE b.price > (SELECT AVG(price) FROM bookstore.books)
-INTERSECT
-SELECT b.title
-FROM bookstore.books b
-JOIN bookstore.reviews r ON r.book_id = b.book_id
-WHERE r.rating = 5
-ORDER BY title;
-```
-
-### Block 4 — `EXCEPT`
-
-```sql
-SELECT b.title
-FROM bookstore.books b
-WHERE b.price > (SELECT AVG(price) FROM bookstore.books)
-EXCEPT
-SELECT b.title
-FROM bookstore.books b
-JOIN bookstore.reviews r ON r.book_id = b.book_id
-WHERE r.rating = 5
-ORDER BY title;
-```
-
-### Block 5 — `UNION ALL` + label column
-
-```sql
-SELECT 'Sci-Fi' AS category, title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT 'Dystopian' AS category, title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY category, title;
-```
-
-### Block 6 — `EXCEPT` as anti-join
-
-```sql
--- Customers who have never ordered
-SELECT customer_id, first_name FROM bookstore.customers
-EXCEPT
-SELECT c.customer_id, c.first_name
-FROM bookstore.customers c
-JOIN bookstore.orders o ON c.customer_id = o.customer_id;
-```
-
-### Block 7 — `ORDER BY` at the end
-
-```sql
-SELECT title, price FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT title, price FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY price DESC, title
-LIMIT 5;
-```
-
-### Block 8 — Precedence with parentheses
-
-```sql
-(SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi')
-UNION
-(SELECT title FROM bookstore.books WHERE genre = 'Dystopian')
-EXCEPT
-(SELECT title FROM bookstore.books WHERE price > 30)
-ORDER BY title;
-```
-
----
-
 ## 🧩 Concepts Introduced
 
 - **Set operator** — combines the **results** of two `SELECT` statements
@@ -526,94 +975,3 @@ ORDER BY title;
 **`phase2_query_power/19_CTEs.md`** — Common Table Expressions. You'll learn to name intermediate
 query results with `WITH`, break complex queries into readable steps, and
 write recursive queries for hierarchies.
-```
-
----
-
-## 📄 `sql/15_set_operators.sql`
-
-```sql
--- ============================================================
--- 15 — Set Operators
--- UNION | UNION ALL | INTERSECT | EXCEPT
--- Prereq: 10_phase1_setup.sql must have been run
--- Database: bookstore_db
--- ============================================================
-
--- ── Block 1 — UNION ────────────────────────────────────────
--- Combine Sci-Fi and Dystopian titles (duplicates removed — none here)
-
-SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION
-SELECT title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY title;
-
--- ── Block 2 — UNION ALL ────────────────────────────────────
--- Same, but keep all rows (faster, no deduplication)
-
-SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY title;
-
--- ── Block 3 — INTERSECT ────────────────────────────────────
--- Books above average price AND rated 5 stars
-
-SELECT b.title
-FROM bookstore.books b
-WHERE b.price > (SELECT AVG(price) FROM bookstore.books)
-INTERSECT
-SELECT b.title
-FROM bookstore.books b
-JOIN bookstore.reviews r ON r.book_id = b.book_id
-WHERE r.rating = 5
-ORDER BY title;
-
--- ── Block 4 — EXCEPT ───────────────────────────────────────
--- Books above average price that do NOT have a 5-star review
-
-SELECT b.title
-FROM bookstore.books b
-WHERE b.price > (SELECT AVG(price) FROM bookstore.books)
-EXCEPT
-SELECT b.title
-FROM bookstore.books b
-JOIN bookstore.reviews r ON r.book_id = b.book_id
-WHERE r.rating = 5
-ORDER BY title;
-
--- ── Block 5 — UNION ALL + label column ─────────────────────
--- Tag the source of each row
-
-SELECT 'Sci-Fi' AS category, title FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT 'Dystopian' AS category, title FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY category, title;
-
--- ── Block 6 — EXCEPT as anti-join ──────────────────────────
--- Customers who have never ordered
-
-SELECT customer_id, first_name FROM bookstore.customers
-EXCEPT
-SELECT c.customer_id, c.first_name
-FROM bookstore.customers c
-JOIN bookstore.orders o ON c.customer_id = o.customer_id;
-
--- (0 rows expected — all 20 customers have ordered)
-
--- ── Block 7 — ORDER BY at the end ──────────────────────────
-
-SELECT title, price FROM bookstore.books WHERE genre = 'Sci-Fi'
-UNION ALL
-SELECT title, price FROM bookstore.books WHERE genre = 'Dystopian'
-ORDER BY price DESC, title
-LIMIT 5;
-
--- ── Block 8 — Precedence with parentheses ──────────────────
-
-(SELECT title FROM bookstore.books WHERE genre = 'Sci-Fi')
-UNION
-(SELECT title FROM bookstore.books WHERE genre = 'Dystopian')
-EXCEPT
-(SELECT title FROM bookstore.books WHERE price > 30)
-ORDER BY title;

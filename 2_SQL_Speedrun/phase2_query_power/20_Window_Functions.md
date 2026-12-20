@@ -1,12 +1,3 @@
-# Lesson 20 — Window Functions
-
-**Final Phase 2 lesson.** Delivering both files now. Same style contract.
-
----
-
-## 📄 `phase2_query_power/20_Window_Functions.md`
-
-```markdown
 # 20. Window Functions
 
 > **Prerequisite:** `phase2_query_power/19_CTEs.md` — you can name intermediate results and chain steps.
@@ -38,6 +29,55 @@ group-level context attached.
 **Think of it as:** *"compute this aggregate, but don't collapse the rows —
 attach it to each row as a column."*
 
+### Visual — the whole idea in one diagram
+
+```
+    DATA: books with genre + price
+
+    ┌────┬──────────────────┬─────────────┬────────┐
+    │ id │ title            │ genre       │ price  │
+    ├────┼──────────────────┼─────────────┼────────┤
+    │ 1  │ 1984             │ Dystopian   │ 18.99  │
+    │ 2  │ Handmaid's Tale  │ Dystopian   │ 16.50  │
+    │ 3  │ Sapiens          │ Non-fiction │ 25.99  │
+    │ 4  │ Homo Deus        │ Non-fiction │ 26.50  │
+    └────┴──────────────────┴─────────────┴────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    GROUP BY genre → 2 rows (COLLAPSED — input rows disappear)
+
+    ┌─────────────┬────────────┐
+    │ genre       │ AVG(price) │
+    ├─────────────┼────────────┤
+    │ Dystopian   │ 17.745     │  ← 4 input rows → 2 output rows
+    │ Non-fiction │ 26.245     │
+    └─────────────┴────────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    OVER (PARTITION BY genre) → 4 rows (PRESERVED — every input row kept)
+
+    ┌────┬──────────────────┬─────────────┬────────┬────────────┐
+    │ id │ title            │ genre       │ price  │ genre_avg  │
+    ├────┼──────────────────┼─────────────┼────────┼────────────┤
+    │ 1  │ 1984             │ Dystopian   │ 18.99  │ 17.745     │ ← attached
+    │ 2  │ Handmaid's Tale  │ Dystopian   │ 16.50  │ 17.745     │ ← attached
+    │ 3  │ Sapiens          │ Non-fiction │ 25.99  │ 26.245     │ ← attached
+    │ 4  │ Homo Deus        │ Non-fiction │ 26.50  │ 26.245     │ ← attached
+    └────┴──────────────────┴─────────────┴────────┴────────────┘
+                                                     ↑
+                                          same value on rows
+                                          in the same partition
+
+    GROUP BY:    4 rows in → 2 rows out   (COLLAPSES)
+    WINDOW:      4 rows in → 4 rows out   (PRESERVES + adds column)
+```
+
+**The single sentence to remember:**
+
+> **`GROUP BY` collapses rows. Window functions keep every row and attach a computed column.**
+
 ---
 
 ## 📖 The Core Syntax
@@ -59,6 +99,31 @@ function_name(...) OVER (
 
 **Every window function call has `OVER`.** No `OVER` → it's a regular aggregate
 (and collapses rows like `GROUP BY`).
+
+### Visual — anatomy of a window function call
+
+```
+    RANK() OVER (PARTITION BY genre ORDER BY price DESC)
+    ══════ ════  ═══════════════════════════════════════
+      │     │                    │
+      │     │                    └── the WINDOW specification
+      │     └── OVER — marks this as a window function
+      └── the FUNCTION — ranking, SUM, LAG, etc.
+
+    ┌─────────────────────────────────────────────────────┐
+    │ OVER (                                              │
+    │   PARTITION BY genre    ← group rows by genre       │
+    │   ORDER BY price DESC   ← order rows within group   │
+    │   [frame]               ← which rows the function   │
+    │                            sees (default: all of    │
+    │                            partition)               │
+    │ )                                                   │
+    └─────────────────────────────────────────────────────┘
+
+    PARTITION BY = "reset per group"     (like GROUP BY but keeps rows)
+    ORDER BY     = "order within group"  (for ranking / running totals)
+    frame        = "which rows count"    (for moving averages)
+```
 
 ---
 
@@ -119,6 +184,51 @@ ORDER BY genre, dense_rnk;
 | 21.99 | 3 | 2 | 2 |
 | 19.50 | 4 | 4 | 3 |
 
+### Visual — the three ranking functions on tied prices
+
+```
+    Sorted data with a TIE at 21.99:
+
+    ┌──────┬────────┐
+    │ price│ title  │
+    ├──────┼────────┤
+    │ 22.50│ Book A │  ← rank 1
+    │ 21.99│ Book B │  ← tie at 21.99
+    │ 21.99│ Book C │  ← tie at 21.99
+    │ 19.50│ Book D │  ← next
+    └──────┴────────┘
+
+    ROW_NUMBER — always unique, ties broken arbitrarily
+    ┌──────┬────────┬────────────┐
+    │ price│ title  │ ROW_NUMBER │
+    ├──────┼────────┼────────────┤
+    │ 22.50│ Book A │ 1          │
+    │ 21.99│ Book B │ 2          │  ← tie broken arbitrarily
+    │ 21.99│ Book C │ 3          │     (Book B vs C could swap)
+    │ 19.50│ Book D │ 4          │
+    └──────┴────────┴────────────┘
+
+    RANK — ties share rank, then GAP
+    ┌──────┬────────┬──────┐
+    │ price│ title  │ RANK │
+    ├──────┼────────┼──────┤
+    │ 22.50│ Book A │ 1    │
+    │ 21.99│ Book B │ 2    │  ← both get 2
+    │ 21.99│ Book C │ 2    │
+    │ 19.50│ Book D │ 4    │  ← 3 is SKIPPED (gap!)
+    └──────┴────────┴──────┘
+
+    DENSE_RANK — ties share rank, NO GAP
+    ┌──────┬────────┬────────────┐
+    │ price│ title  │ DENSE_RANK │
+    ├──────┼────────┼────────────┤
+    │ 22.50│ Book A │ 1          │
+    │ 21.99│ Book B │ 2          │  ← both get 2
+    │ 21.99│ Book C │ 2          │
+    │ 19.50│ Book D │ 3          │  ← next consecutive (no gap)
+    └──────┴────────┴────────────┘
+```
+
 - **`ROW_NUMBER`** — every row gets a distinct number
 - **`RANK`** — ties share a number, then skips
 - **`DENSE_RANK`** — ties share a number, no skip
@@ -158,6 +268,49 @@ ORDER BY genre, genre_rank;
 
 **What it does:** ranks books **within each genre** — the rank resets for each genre.
 
+### Visual — global rank vs partitioned rank
+
+```
+    DATA:
+    ┌──────────────────┬─────────────┬────────┐
+    │ title            │ genre       │ price  │
+    ├──────────────────┼─────────────┼────────┤
+    │ Sapiens          │ Non-fiction │ 25.99  │
+    │ Homo Deus        │ Non-fiction │ 26.50  │
+    │ 1984             │ Dystopian   │ 18.99  │
+    │ Handmaid's Tale  │ Dystopian   │ 16.50  │
+    └──────────────────┴─────────────┴────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    OVER (ORDER BY price DESC) — ONE GLOBAL RANKING
+
+    ┌──────────────────┬────────┬─────────────┐
+    │ title            │ price  │ global_rank │
+    ├──────────────────┼────────┼─────────────┤
+    │ Homo Deus        │ 26.50  │ 1           │
+    │ Sapiens          │ 25.99  │ 2           │
+    │ 1984             │ 18.99  │ 3           │
+    │ Handmaid's Tale  │ 16.50  │ 4           │
+    └──────────────────┴────────┴─────────────┘
+                                         ↑ one counter for all
+
+    ═══════════════════════════════════════════════════════════════
+
+    OVER (PARTITION BY genre ORDER BY price DESC) — RESET PER GENRE
+
+    ┌──────────────────┬─────────────┬────────┬────────────┐
+    │ title            │ genre       │ price  │ genre_rank │
+    ├──────────────────┼─────────────┼────────┼────────────┤
+    │ Homo Deus        │ Non-fiction │ 26.50  │ 1          │ ← Non-fiction #1
+    │ Sapiens          │ Non-fiction │ 25.99  │ 2          │ ← Non-fiction #2
+    │ 1984             │ Dystopian   │ 18.99  │ 1          │ ← reset! Dystopian #1
+    │ Handmaid's Tale  │ Dystopian   │ 16.50  │ 2          │ ← Dystopian #2
+    └──────────────────┴─────────────┴────────┴────────────┘
+                                                ↑ counter resets
+                                                  per genre
+```
+
 ### Both at once
 
 ```sql
@@ -195,6 +348,49 @@ LIMIT 10;
 **next** order's amount. First row has `previous_order = NULL`; last row has
 `next_order = NULL`.
 
+### Visual — LAG and LEAD are arrows between rows
+
+```
+    Orders sorted by date:
+
+    ┌────────────┬────────┬───────────────┬───────────────┐
+    │ order_date │ amount │ prev_amount   │ next_amount   │
+    ├────────────┼────────┼───────────────┼───────────────┤
+    │ 2024-01-08 │ 89.96  │ NULL          │ 44.98         │ ← LAG none (first row)
+    │ 2024-01-10 │ 44.98  │ 89.96         │ 25.99         │
+    │ 2024-01-12 │ 95.46  │ 44.98         │ 78.97         │
+    │ 2024-01-18 │ 41.98  │ 95.46         │ 28.49         │
+    │ 2024-01-25 │ 25.99  │ 41.98         │ 62.47         │
+    │ 2024-01-30 │ 28.49  │ 25.99         │ 38.49         │
+    └────────────┴────────┴───────────────┴───────────────┘
+
+    LAG — value from the PREVIOUS row
+    ╔═════════════════╗      ╔═════════════════╗
+    ║ 2024-01-08 89.96║─────▶║ 2024-01-10 44.98║  LAG = 89.96
+    ╚═════════════════╝      ╚═════════════════╝
+                                    │
+                                    ▼
+    ╔═════════════════╗      ╔═════════════════╗
+    ║ 2024-01-10 44.98║─────▶║ 2024-01-12 95.46║  LAG = 44.98
+    ╚═════════════════╝      ╚═════════════════╝
+
+    LEAD — value from the NEXT row
+    ╔═════════════════╗      ╔═════════════════╗
+    ║ 2024-01-08 89.96║◀─────║ 2024-01-10 44.98║  LEAD = 44.98
+    ╚═════════════════╝      ╚═════════════════╝
+                                    │
+                                    ▼
+    ╔═════════════════╗      ╔═════════════════╗
+    ║ 2024-01-10 44.98║◀─────║ 2024-01-12 95.46║  LEAD = 95.46
+    ╚═════════════════╝      ╚═════════════════╝
+
+    Edge behavior:
+    ┌─────────────────────┐     ┌─────────────────────┐
+    │ FIRST row:          │     │ LAST row:           │
+    │ LAG → NULL (no prev)│     │ LEAD → NULL (no next)│
+    └─────────────────────┘     └─────────────────────┘
+```
+
 ### With offset — look 2 rows back
 
 ```sql
@@ -202,6 +398,29 @@ LAG(total_amount, 2) OVER (ORDER BY order_date)
 ```
 
 **Two rows back.**
+
+### Visual — offset moves the arrow further
+
+```
+    LAG(amount, 1) — default offset
+    ┌────────────┬────────┐
+    │ 89.96      │        │  ← NULL (no previous row)
+    │ 44.98      │ 89.96  │  ← 1 row back
+    │ 95.46      │ 44.98  │  ← 1 row back
+    └────────────┴────────┘
+                    ║
+                    ╚═ 1 row back
+
+    LAG(amount, 2) — 2 rows back
+    ┌────────────┬────────┐
+    │ 89.96      │ NULL   │  ← no row 2 back
+    │ 44.98      │ NULL   │  ← no row 2 back
+    │ 95.46      │ 89.96  │  ← 2 rows back
+    │ 41.98      │ 44.98  │  ← 2 rows back
+    └────────────┴────────┘
+                    ║
+                    ╚═ 2 rows back
+```
 
 ### With a default — avoid NULL at the edges
 
@@ -211,6 +430,25 @@ LAG(total_amount, 1, 0) OVER (ORDER BY order_date)
 
 **`LAG(col, offset, default)`** — `default` is returned when there's no previous
 row. Here `0` instead of `NULL` for the first row.
+
+### Visual — default replaces NULL at edges
+
+```
+    WITHOUT default:  LAG(amount) → NULL for first row
+    ┌────────────┬────────┐
+    │ 89.96      │ NULL   │  ← NULL
+    │ 44.98      │ 89.96  │
+    └────────────┴────────┘
+
+    WITH default:  LAG(amount, 1, 0) → 0 for first row
+    ┌────────────┬────────┐
+    │ 89.96      │ 0      │  ← 0 (default)
+    │ 44.98      │ 89.96  │
+    └────────────┴────────┘
+
+    Useful when you'll ADD/SUBTRACT — 89.96 - 0 = 89.96
+    Instead of 89.96 - NULL = NULL (poisoned)
+```
 
 ### With `PARTITION BY` — reset per group
 
@@ -228,6 +466,34 @@ LIMIT 15;
 **What it does:** shows each customer's **own** previous order amount — resets at
 the first order for each customer.
 
+### Visual — PARTITION BY resets the arrow
+
+```
+    WITHOUT PARTITION BY — one continuous chain:
+
+    ┌──────┬────────────┬────────┬───────────────┐
+    │ cust │ order_date │ amount │ LAG(amount)   │
+    ├──────┼────────────┼────────┼───────────────┤
+    │ 1    │ 2024-01-10 │ 44.98  │ NULL          │
+    │ 1    │ 2024-02-15 │ 33.48  │ 44.98         │ ← customer 1's previous
+    │ 2    │ 2024-01-25 │ 25.99  │ 33.48         │ ← WRONG! customer 2's prev
+    │ 2    │ 2024-03-01 │ 0      │ 25.99         │     is customer 1's order!
+    └──────┴────────────┴────────┴───────────────┘
+
+    WITH PARTITION BY customer_id — reset at each customer:
+
+    ┌──────┬────────────┬────────┬───────────────┐
+    │ cust │ order_date │ amount │ LAG(amount)   │
+    ├──────┼────────────┼────────┼───────────────┤
+    │ 1    │ 2024-01-10 │ 44.98  │ NULL          │ ← first for cust 1
+    │ 1    │ 2024-02-15 │ 33.48  │ 44.98         │ ← cust 1's previous ✅
+    │ 2    │ 2024-01-25 │ 25.99  │ NULL          │ ← reset! first for cust 2
+    │ 2    │ 2024-03-01 │ 0      │ 25.99         │ ← cust 2's previous ✅
+    └──────┴────────────┴────────┴───────────────┘
+
+    ⚠ PARTITION BY resets the LAG/LEAD chain at each partition boundary.
+```
+
 ### Practical use — compute deltas / growth
 
 ```sql
@@ -242,6 +508,23 @@ LIMIT 10;
 
 **What it does:** difference between this order and the previous one. **Classic
 growth / change-over-time pattern.**
+
+### Visual — delta computation
+
+```
+    ┌────────────┬────────┬───────────────┬──────────────────┐
+    │ order_date │ amount │ prev_amount   │ diff_from_prev   │
+    ├────────────┼────────┼───────────────┼──────────────────┤
+    │ 2024-01-08 │ 89.96  │ NULL          │ NULL             │ ← no prev
+    │ 2024-01-10 │ 44.98  │ 89.96         │ -44.98           │ ← 44.98 − 89.96
+    │ 2024-01-12 │ 95.46  │ 44.98         │ +50.48           │ ← 95.46 − 44.98
+    │ 2024-01-18 │ 41.98  │ 95.46         │ -53.48           │ ← 41.98 − 95.46
+    │ 2024-01-25 │ 25.99  │ 41.98         │ -15.99           │ ← 25.99 − 41.98
+    └────────────┴────────┴───────────────┴──────────────────┘
+
+    amount − LAG(amount) = change between consecutive rows
+                           (positive = increase, negative = decrease)
+```
 
 ---
 
@@ -266,6 +549,41 @@ ORDER BY genre, price DESC;
 **What it does:** each book gets the title of its genre's **most expensive**
 (`FIRST_VALUE`) and **least expensive** (`LAST_VALUE`) book attached.
 
+### Visual — FIRST_VALUE vs LAST_VALUE on a partition
+
+```
+    Dystopian books sorted by price DESC:
+
+    ┌──────────────────┬────────┐
+    │ title            │ price  │
+    ├──────────────────┼────────┤
+    │ 1984             │ 18.99  │  ← first (most expensive)
+    │ Handmaid's Tale  │ 16.50  │
+    │ Dystopia X       │ 14.50  │
+    │ Dystopia Y       │ 12.50  │  ← last (least expensive)
+    └──────────────────┴────────┘
+
+    FIRST_VALUE(title) → '1984' on EVERY row
+    ┌──────────────────┬────────┬──────────────────┐
+    │ title            │ price  │ first_in_genre   │
+    ├──────────────────┼────────┼──────────────────┤
+    │ 1984             │ 18.99  │ 1984             │ ← first
+    │ Handmaid's Tale  │ 16.50  │ 1984             │ ← same
+    │ Dystopia X       │ 14.50  │ 1984             │ ← same
+    │ Dystopia Y       │ 12.50  │ 1984             │ ← same
+    └──────────────────┴────────┴──────────────────┘
+
+    LAST_VALUE(title) — WITH proper frame → 'Dystopia Y' on EVERY row
+    ┌──────────────────┬────────┬──────────────────┐
+    │ title            │ price  │ last_in_genre    │
+    ├──────────────────┼────────┼──────────────────┤
+    │ 1984             │ 18.99  │ Dystopia Y       │ ← last
+    │ Handmaid's Tale  │ 16.50  │ Dystopia Y       │ ← same
+    │ Dystopia X       │ 14.50  │ Dystopia Y       │ ← same
+    │ Dystopia Y       │ 12.50  │ Dystopia Y       │ ← same
+    └──────────────────┴────────┴──────────────────┘
+```
+
 ### ⚠️ The `LAST_VALUE` trap
 
 Without an explicit frame, `LAST_VALUE` returns the **current row's** value —
@@ -281,6 +599,51 @@ FROM bookstore.books;
 
 **Why:** the default window frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
 `LAST_VALUE` returns the last row **in that frame** — which is the current row.
+
+### Visual — the LAST_VALUE trap
+
+```
+    ❌ WITHOUT frame — default is "UNBOUNDED PRECEDING TO CURRENT ROW"
+       → LAST_VALUE = the CURRENT ROW
+
+    ┌──────────────────┬────────┬──────────────────┐
+    │ title            │ price  │ last_in_genre    │
+    ├──────────────────┼────────┼──────────────────┤
+    │ 1984             │ 18.99  │ 1984             │ ← last of frame = current row!
+    │ Handmaid's Tale  │ 16.50  │ Handmaid's Tale  │ ← last of frame = current row!
+    │ Dystopia X       │ 14.50  │ Dystopia X       │ ← last of frame = current row!
+    │ Dystopia Y       │ 12.50  │ Dystopia Y       │ ← last of frame = current row!
+    └──────────────────┴────────┴──────────────────┘
+
+    The frame at row 1 is: [1984]              → last = 1984
+    The frame at row 2 is: [1984, Handmaid's]  → last = Handmaid's Tale
+    The frame at row 3 is: [1984, Handmaid's, Dystopia X] → last = Dystopia X
+    The frame at row 4 is: [..., Dystopia Y]   → last = Dystopia Y
+
+    LAST_VALUE returns the last row of the CURRENT frame = the current row.
+    It looks like it returns each row's own value — useless.
+
+    ═══════════════════════════════════════════════════════════════
+
+    ✅ WITH explicit frame — extend frame to the END of the partition
+
+    LAST_VALUE(title) OVER (
+        PARTITION BY genre ORDER BY price DESC
+        ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+    )
+
+    ┌──────────────────┬────────┬──────────────────┐
+    │ title            │ price  │ last_in_genre    │
+    ├──────────────────┼────────┼──────────────────┤
+    │ 1984             │ 18.99  │ Dystopia Y       │ ← last of FULL partition ✅
+    │ Handmaid's Tale  │ 16.50  │ Dystopia Y       │ ← same ✅
+    │ Dystopia X       │ 14.50  │ Dystopia Y       │ ← same ✅
+    │ Dystopia Y       │ 12.50  │ Dystopia Y       │ ← same ✅
+    └──────────────────┴────────┴──────────────────┘
+
+    The frame at EVERY row is: [1984, Handmaid's, Dystopia X, Dystopia Y]
+    → last = Dystopia Y for all rows ✅
+```
 
 **The fix — explicit frame:**
 
@@ -321,6 +684,40 @@ LIMIT 10;
 defaults to **`RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`** — a
 running total by nature.
 
+### Visual — running total is a staircase
+
+```
+    ┌────────────┬────────┬───────────────┐
+    │ order_date │ amount │ running_total │
+    ├────────────┼────────┼───────────────┤
+    │ 2024-01-08 │ 89.96  │ 89.96         │ ← 89.96
+    │ 2024-01-10 │ 44.98  │ 134.94        │ ← 89.96 + 44.98
+    │ 2024-01-12 │ 95.46  │ 230.40        │ ← 134.94 + 95.46
+    │ 2024-01-18 │ 41.98  │ 272.38        │ ← 230.40 + 41.98
+    │ 2024-01-25 │ 25.99  │ 298.37        │ ← 272.38 + 25.99
+    └────────────┴────────┴───────────────┘
+
+    Visualized as a staircase:
+
+    running_total
+        ▲
+    300 │                              ┌── 298.37
+        │                        ┌─────┘
+    250 │                        │ 272.38
+        │                  ┌─────┘
+    200 │                  │ 230.40
+        │            ┌─────┘
+    150 │            │ 134.94
+        │      ┌─────┘
+    100 │      │ 89.96
+        │  ┌───┘
+      0 └──┴──────────────────────────────▶ order_date
+           1/08  1/10  1/12  1/18  1/25
+
+    Each step ADDS the new row to the previous total.
+    Frame: UNBOUNDED PRECEDING TO CURRENT ROW (the default with ORDER BY).
+```
+
 ### Running total per partition
 
 ```sql
@@ -338,6 +735,23 @@ LIMIT 20;
 
 **What it does:** each customer's **own** running total — restarts when a new
 customer starts.
+
+### Visual — partition resets the running total
+
+```
+    ┌──────┬────────────┬────────┬─────────────────────┐
+    │ cust │ order_date │ amount │ running_total       │
+    ├──────┼────────────┼────────┼─────────────────────┤
+    │ 1    │ 2024-01-10 │ 44.98  │ 44.98               │ ← cust 1 starts
+    │ 1    │ 2024-02-15 │ 33.48  │ 78.46               │ ← 44.98 + 33.48
+    │ 1    │ 2024-03-20 │ 62.97  │ 141.43              │ ← 78.46 + 62.97
+    │ 2    │ 2024-01-25 │ 25.99  │ 25.99               │ ← RESET! cust 2 starts
+    │ 2    │ 2024-03-01 │ 0      │ 25.99               │ ← 25.99 + 0
+    │ 3    │ 2024-02-05 │ 38.49  │ 38.49               │ ← RESET! cust 3 starts
+    └──────┴────────────┴────────┴─────────────────────┘
+                                          ↑ resets at each
+                                            customer boundary
+```
 
 ### Moving average — last 3 orders
 
@@ -363,6 +777,46 @@ orders. This is a **moving (sliding) average**.
 **`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`** — the frame is "the 2 rows before
 this one, plus this one." That's the classic **moving-window** syntax.
 
+### Visual — moving average is a SLIDING window
+
+```
+    Data: order amounts sorted by date
+
+    ┌────────────┬────────┬─────────────────────────────────────┐
+    │ order_date │ amount │ window [2 PRECEDING ... CURRENT]    │
+    ├────────────┼────────┼─────────────────────────────────────┤
+    │ 2024-01-08 │ 89.96  │ [89.96]                             │ ← only 1 row available
+    │ 2024-01-10 │ 44.98  │ [89.96, 44.98]                      │ ← 2 rows
+    │ 2024-01-12 │ 95.46  │ [89.96, 44.98, 95.46]               │ ← 3 rows
+    │ 2024-01-18 │ 41.98  │       [44.98, 95.46, 41.98]         │ ← 3 rows (prev 2 + curr)
+    │ 2024-01-25 │ 25.99  │              [95.46, 41.98, 25.99]  │ ← 3 rows
+    └────────────┴────────┴─────────────────────────────────────┘
+
+    Computing AVG of each window:
+    ┌────────────┬────────┬─────────────────────────────────────┐
+    │ order_date │ amount │ moving_avg_3                        │
+    ├────────────┼────────┼─────────────────────────────────────┤
+    │ 2024-01-08 │ 89.96  │ 89.96 / 1 = 89.96                   │
+    │ 2024-01-10 │ 44.98  │ (89.96+44.98) / 2 = 67.47           │
+    │ 2024-01-12 │ 95.46  │ (89.96+44.98+95.46) / 3 = 76.80     │
+    │ 2024-01-18 │ 41.98  │ (44.98+95.46+41.98) / 3 = 60.81     │
+    │ 2024-01-25 │ 25.99  │ (95.46+41.98+25.99) / 3 = 54.48     │
+    └────────────┴────────┴─────────────────────────────────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    Sliding window visual — the frame MOVES down one row at a time:
+
+    row 1:  [■]  .   .   .   .    ← 1 row (can't go 2 back)
+    row 2:  [■  ■]  .   .   .    ← 2 rows
+    row 3:  [■  ■  ■]  .   .    ← 3 rows
+    row 4:  .  [■  ■  ■]  .    ← moves! drops row 1, adds row 4
+    row 5:  .   . [■  ■  ■]    ← moves! drops row 2, adds row 5
+
+    Each ■ = a row in the frame. The window is a sliding 3-row "window"
+    over the sorted rows.
+```
+
 ### Common frames
 
 | Frame | Meaning |
@@ -374,9 +828,69 @@ this one, plus this one." That's the classic **moving-window** syntax.
 | `ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING` | Centered 3-row window (prev + current + next) |
 | `ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING` | Centered 7-row window |
 
+### Visual — frame boundaries
+
+```
+    For a given row (marked ★), show what's inside the frame:
+
+    UNBOUNDED PRECEDING ... CURRENT ROW
+    [■  ■  ■  ■  ★  .  .  .  .]     ← all prior rows + current
+
+    CURRENT ROW ... UNBOUNDED FOLLOWING
+    [.  .  .  .  ★  ■  ■  ■  ■]     ← current + all following rows
+
+    UNBOUNDED PRECEDING ... UNBOUNDED FOLLOWING
+    [■  ■  ■  ■  ★  ■  ■  ■  ■]     ← the entire partition
+
+    2 PRECEDING ... CURRENT ROW
+    [.  .  ■  ■  ★  .  .  .  .]     ← 2 before + current (3-row window)
+
+    1 PRECEDING ... 1 FOLLOWING
+    [.  .  .  ■  ★  ■  .  .  .]     ← prev + current + next (centered)
+
+    3 PRECEDING ... 3 FOLLOWING
+    [.  ■  ■  ■  ★  ■  ■  ■  .]     ← 3 before + current + 3 after
+
+    ★ = current row    ■ = in frame    . = outside frame
+```
+
 **`ROWS` vs `RANGE`:** `ROWS` counts physical rows. `RANGE` groups **ties** by
 `ORDER BY` value. `ROWS` is more common. Use `RANGE` when tied values should be
 treated as one group.
+
+### Visual — ROWS vs RANGE
+
+```
+    Data with a TIE:
+    ┌────────┬────────┐
+    │ row_id │ amount │
+    ├────────┼────────┤
+    │ 1      │ 10     │
+    │ 2      │ 20     │  ← tie at 20
+    │ 3      │ 20     │  ← tie at 20
+    │ 4      │ 30     │
+    └────────┴────────┘
+
+    Frame: 1 PRECEDING TO 1 FOLLOWING, at row 2 (amount=20)
+
+    ROWS  — counts PHYSICAL rows
+    Frame = [row 1, row 2, row 3]     ← row 3 included (even though tied)
+             10     20     20
+    → 3 rows in frame
+
+    RANGE — groups TIES by ORDER BY value
+    Frame = [all rows with amount ∈ (prev_val, current_val, next_val)]
+    "1 PRECEDING" = "rows with amount up to 20 - (20-10) = 10"?
+    With RANGE, "1 PRECEDING" means the value 1 step back — but
+    ties are all treated as ONE unit. Row 3 (tied with row 2)
+    is part of the SAME group as row 2.
+    → Frame = [row 1 (10), rows 2-3 (20)] → 3 rows (both 20s share)
+
+    ⚠ ROWS = physical rows (row 2 and row 3 are distinct rows)
+      RANGE = tie groups (row 2 and row 3 are ONE value = "20")
+      Default is RANGE when ORDER BY is present.
+      Use ROWS explicitly for sliding-window semantics.
+```
 
 ---
 
@@ -393,6 +907,31 @@ ORDER BY price DESC;
 
 **What it does:** splits the ordered rows into **4 approximately equal groups**,
 labelled 1–4. Books with the highest prices get quartile 1; lowest get quartile 4.
+
+### Visual — NTILE divides rows into buckets
+
+```
+    25 books, NTILE(4) → 4 buckets
+
+    ┌────────────────────────────────────────────────┐
+    │ sorted by price DESC:                          │
+    │                                                │
+    │ ┌──────────────────────┐  ← bucket 1 (7 books) │
+    │ │ prices 26.50 → 21.99 │    quartile = 1      │
+    │ ├──────────────────────┤                        │
+    │ │ prices 21.99 → 18.50 │  ← bucket 2 (6 books) │
+    │ │                      │    quartile = 2      │
+    │ ├──────────────────────┤                        │
+    │ │ prices 18.49 → 15.50 │  ← bucket 3 (6 books) │
+    │ │                      │    quartile = 3      │
+    │ ├──────────────────────┤                        │
+    │ │ prices 15.49 → 11.99 │  ← bucket 4 (6 books) │
+    │ └──────────────────────┘    quartile = 4      │
+    └────────────────────────────────────────────────┘
+
+    ⚠ 25 / 4 = 6.25 — remainder 1 goes to the FIRST bucket
+      → bucket 1 gets 7, buckets 2-4 get 6
+```
 
 **Use cases:**
 
@@ -429,6 +968,30 @@ LIMIT 15;
 
 **Four window functions, four different windows** — all in one `SELECT`.
 
+### Visual — multiple windows, multiple sorts
+
+```
+    Each OVER clause = a separate window = a separate sort:
+
+    RANK() OVER (ORDER BY price DESC)
+              └── sort #1: all books by price desc   → global_rank
+
+    RANK() OVER (PARTITION BY genre ORDER BY price DESC)
+              └── sort #2: by genre, then price desc → genre_rank
+
+    AVG(price) OVER (ORDER BY price DESC)
+              └── sort #3: all books by price desc   → running_avg
+
+    NTILE(4) OVER (ORDER BY price DESC)
+              └── sort #4: all books by price desc   → quartile
+
+    ⚠ 4 window functions → up to 4 sorts
+      Sort #1 and sort #3 sort the same way — but Postgres may not share them
+      unless they have IDENTICAL OVER clauses.
+
+    Named windows (Section 8) let multiple functions SHARE one sort.
+```
+
 **Performance note:** each `OVER` clause with a different `PARTITION BY` or
 `ORDER BY` is **a separate sort**. Multiple windows = multiple sorts. For small
 tables, no problem. For large tables, use **named windows** (below) to share
@@ -455,6 +1018,27 @@ ORDER BY genre, rank_in_genre;
 
 **`WINDOW w AS (...)`** — defines a named window. Reference it with `OVER w`.
 **Postgres sorts once** for the shared window, not per function.
+
+### Visual — named window shares the sort
+
+```
+    WITHOUT named window — 3 functions, 3 sorts:
+
+    RANK() OVER (PARTITION BY genre ORDER BY price DESC)       ── sort #1
+    DENSE_RANK() OVER (PARTITION BY genre ORDER BY price DESC) ── sort #2
+    AVG(price) OVER (PARTITION BY genre ORDER BY price DESC)   ── sort #3
+
+    WITH named window — 3 functions, 1 sort:
+
+    WINDOW w AS (PARTITION BY genre ORDER BY price DESC)       ── sort #1 (shared)
+
+    RANK()       OVER w   ← uses w
+    DENSE_RANK() OVER w   ← uses w (same sort)
+    AVG(price)   OVER w   ← uses w (same sort)
+
+    ⚠ When Postgres sees identical OVER specs, it may share sorts
+      — but a named window GUARANTEES the sharing.
+```
 
 **Rule of thumb:** if 2+ window functions share the same `OVER` spec, give it a name.
 
@@ -491,6 +1075,52 @@ FROM bookstore.books;
 > **`GROUP BY` = "I want one row per group."**
 > **Window = "I want every row, with the group's value attached."**
 
+### Visual — collapse vs preserve, side by side
+
+```
+    DATA: 4 books across 2 genres
+
+    ┌────┬──────────────────┬─────────────┐
+    │ id │ title            │ genre       │
+    ├────┼──────────────────┼─────────────┤
+    │ 1  │ 1984             │ Dystopian   │
+    │ 2  │ Handmaid's Tale  │ Dystopian   │
+    │ 3  │ Sapiens          │ Non-fiction │
+    │ 4  │ Homo Deus        │ Non-fiction │
+    └────┴──────────────────┴─────────────┘
+
+    ═══════════════════════════════════════════════════════════════
+
+    GROUP BY genre → 2 rows (COLLAPSED — row-level detail lost)
+
+    ┌─────────────┬───────────┐
+    │ genre       │ num_books │
+    ├─────────────┼───────────┤
+    │ Dystopian   │ 2         │  ← 2 rows in → 1 row out
+    │ Non-fiction │ 2         │
+    └─────────────┴───────────┘
+       4 input rows ──────→ 2 output rows
+       (title + price + id all gone)
+
+    ═══════════════════════════════════════════════════════════════
+
+    COUNT(*) OVER (PARTITION BY genre) → 4 rows (PRESERVED)
+
+    ┌────┬──────────────────┬─────────────┬───────────────┐
+    │ id │ title            │ genre       │ books_in_genre│
+    ├────┼──────────────────┼─────────────┼───────────────┤
+    │ 1  │ 1984             │ Dystopian   │ 2             │ ← attached
+    │ 2  │ Handmaid's Tale  │ Dystopian   │ 2             │ ← attached
+    │ 3  │ Sapiens          │ Non-fiction │ 2             │ ← attached
+    │ 4  │ Homo Deus        │ Non-fiction │ 2             │ ← attached
+    └────┴──────────────────┴─────────────┴───────────────┘
+       4 input rows ──────→ 4 output rows
+       (every title still there, plus genre count added)
+
+    ⚠ GROUP BY: 4 → 2   (aggregates then discards row detail)
+      WINDOW:  4 → 4   (keeps rows, adds the aggregate as a column)
+```
+
 ### When to use which
 
 | Need | Use |
@@ -513,6 +1143,54 @@ and `GROUP BY` — same reason you can't filter on an alias from `SELECT`.
 SELECT title, RANK() OVER (ORDER BY price DESC) AS rnk
 FROM bookstore.books
 WHERE RANK() OVER (ORDER BY price DESC) <= 5;
+```
+
+### Visual — why WHERE fails with window functions
+
+```
+    Query processing order:
+
+    FROM       ── read table
+    WHERE      ← ❌ window function NOT evaluated yet (window is after this!)
+    GROUP BY   ── group rows
+    HAVING     ── filter groups
+    SELECT     ── compute SELECT list (window functions compute HERE)
+    ORDER BY   ── sort output
+    LIMIT      ── take N
+
+    So WHERE tries to use RANK() — but RANK() hasn't been computed yet.
+    ERROR: window functions are not allowed in WHERE
+
+    ═══════════════════════════════════════════════════════════════
+
+    The CTE fix — compute rank first, filter second:
+
+    WITH ranked AS (
+        SELECT title, price,
+               RANK() OVER (ORDER BY price DESC) AS rnk    ← compute rank here
+        FROM bookstore.books
+    )
+    SELECT title, price, rnk
+    FROM ranked
+    WHERE rnk <= 5                                         ← filter AFTER
+    ORDER BY rnk;
+
+    ┌─────────────────────────────────┐
+    │ CTE runs FIRST:                 │
+    │ - computes RANK() for every row │
+    │ - result: title, price, rnk     │
+    └─────────────────────────────────┘
+                    │
+                    ▼
+    ┌─────────────────────────────────┐
+    │ Outer query runs SECOND:        │
+    │ - reads the CTE result          │
+    │ - WHERE rnk <= 5 filters it     │
+    │ - rnk is now a regular COLUMN   │
+    └─────────────────────────────────┘
+                    │
+                    ▼
+    RESULT: top 5 by price ✅
 ```
 
 **The fix — wrap in a CTE:**
@@ -553,6 +1231,35 @@ ORDER BY genre, rnk;
 
 **What it does:** for each genre, shows the top 3 most expensive books.
 
+### Visual — top-N per group: the classic pattern
+
+```
+    Step 1 — CTE computes rank per genre
+
+    ┌──────────────────┬─────────────┬────────┬──────┐
+    │ title            │ genre       │ price  │ rnk  │
+    ├──────────────────┼─────────────┼────────┼──────┤
+    │ Homo Deus        │ Non-fiction │ 26.50  │ 1    │
+    │ Sapiens          │ Non-fiction │ 25.99  │ 2    │
+    │ 1984             │ Dystopian   │ 18.99  │ 1    │
+    │ Handmaid's Tale  │ Dystopian   │ 16.50  │ 2    │
+    │ …                │ …           │ …      │ …    │
+    └──────────────────┴─────────────┴────────┴──────┘
+
+    Step 2 — outer query filters rnk <= 3
+
+    ┌──────────────────┬─────────────┬────────┬──────┐
+    │ Homo Deus        │ Non-fiction │ 26.50  │ 1    │ ✅
+    │ Sapiens          │ Non-fiction │ 25.99  │ 2    │ ✅
+    │ 1984             │ Dystopian   │ 18.99  │ 1    │ ✅
+    │ Handmaid's Tale  │ Dystopian   │ 16.50  │ 2    │ ✅
+    │ …                │ …           │ …      │      │
+    └──────────────────┴─────────────┴────────┴──────┘
+
+    Per genre, top 3 rows — no more.
+    This is THE pattern for "top N per group."
+```
+
 **This pattern is everywhere in analytics.** It's *the* "top N per group" query.
 
 ### `QUALIFY` — Postgres doesn't have it
@@ -565,12 +1272,59 @@ SELECT ...
 QUALIFY RANK() OVER (...) <= 5
 ```
 
+### Visual — QUALIFY in other DBs vs CTE in Postgres
+
+```
+    BIGQUERY / SNOWFLAKE — QUALIFY lets you filter directly:
+
+    SELECT title, price, RANK() OVER (ORDER BY price DESC) AS rnk
+    FROM books
+    QUALIFY rnk <= 5;
+
+    ═══════════════════════════════════════════════════════════════
+
+    POSTGRES — no QUALIFY; use the CTE wrapper:
+
+    WITH ranked AS (
+        SELECT title, price, RANK() OVER (ORDER BY price DESC) AS rnk
+        FROM books
+    )
+    SELECT * FROM ranked WHERE rnk <= 5;
+
+    ⚠ The CTE pattern works EVERYWHERE — Postgres, MySQL, SQL Server,
+      Oracle. If you write one version, write the CTE version.
+```
+
 **Postgres doesn't have `QUALIFY`.** Use the CTE wrapper pattern instead — it
 works everywhere.
 
 ---
 
 ## 📖 Window Function Cheat Sheet
+
+```
+    ┌─────────────────────────────────────────────────────────────┐
+    │ RANKING — assign a position within the partition             │
+    │                                                              │
+    │   ROW_NUMBER()  → 1, 2, 3, 4   always unique                │
+    │   RANK()        → 1, 2, 2, 4   ties share, GAP after        │
+    │   DENSE_RANK()  → 1, 2, 2, 3   ties share, NO GAP           │
+    │   NTILE(n)      → bucket 1..n  near-equal distribution      │
+    ├─────────────────────────────────────────────────────────────┤
+    │ NAVIGATION — look at neighboring rows                        │
+    │                                                              │
+    │   LAG(col, k, d)  → value from k rows back (default d)      │
+    │   LEAD(col, k, d) → value from k rows forward (default d)   │
+    │   FIRST_VALUE(c)  → value from first row of window          │
+    │   LAST_VALUE(c)   → value from last row (needs FRAME!)      │
+    ├─────────────────────────────────────────────────────────────┤
+    │ AGGREGATE — compute across the window                        │
+    │                                                              │
+    │   SUM/AVG/COUNT/MIN/MAX OVER (...)                          │
+    │       with ORDER BY → running total / moving average        │
+    │       without ORDER BY → aggregate over entire partition    │
+    └─────────────────────────────────────────────────────────────┘
+```
 
 | Function | Returns |
 |:---|:---|
@@ -662,169 +1416,3 @@ This lesson has a matching SQL file:
 **Phase 3 — Encapsulation** begins with **`phase3_encapsulation/22_Views_and_Materialized_Views.md`** —
 you'll wrap queries into reusable database objects, cache expensive computations,
 and refresh them on demand.
-
--- ============================================================
--- 17 — Window Functions
--- RANK | LAG/LEAD | Running totals | Moving averages | CTE filters
--- Prereq: 10_phase1_setup.sql must have been run
--- Database: bookstore_db
--- ============================================================
-
--- ── Block 1 — ROW_NUMBER / RANK / DENSE_RANK ───────────────
-
-SELECT
-    title,
-    genre,
-    price,
-    ROW_NUMBER() OVER (PARTITION BY genre ORDER BY price DESC) AS rn,
-    RANK()       OVER (PARTITION BY genre ORDER BY price DESC) AS rnk,
-    DENSE_RANK() OVER (PARTITION BY genre ORDER BY price DESC) AS dense_rnk
-FROM bookstore.books
-ORDER BY genre, rn;
-
--- ── Block 2 — Global vs partitioned rank ───────────────────
-
-SELECT
-    title,
-    genre,
-    price,
-    RANK() OVER (ORDER BY price DESC)                    AS global_rank,
-    RANK() OVER (PARTITION BY genre ORDER BY price DESC) AS genre_rank
-FROM bookstore.books
-ORDER BY price DESC
-LIMIT 15;
-
--- ── Block 3 — LAG / LEAD ───────────────────────────────────
-
-SELECT
-    order_date::DATE AS order_date,
-    total_amount,
-    LAG(total_amount)  OVER (ORDER BY order_date) AS prev_amount,
-    LEAD(total_amount) OVER (ORDER BY order_date) AS next_amount
-FROM bookstore.orders
-ORDER BY order_date
-LIMIT 10;
-
--- ── Block 4 — LAG partitioned by customer ──────────────────
-
-SELECT
-    customer_id,
-    order_date::DATE AS order_date,
-    total_amount,
-    LAG(total_amount) OVER (PARTITION BY customer_id ORDER BY order_date) AS prev_order_amt
-FROM bookstore.orders
-ORDER BY customer_id, order_date
-LIMIT 15;
-
--- ── Block 5 — FIRST_VALUE / LAST_VALUE (with frame) ────────
-
-SELECT
-    genre,
-    title,
-    price,
-    FIRST_VALUE(title) OVER (PARTITION BY genre ORDER BY price DESC) AS most_expensive,
-    LAST_VALUE(title)  OVER (
-        PARTITION BY genre ORDER BY price DESC
-        ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
-    ) AS least_expensive
-FROM bookstore.books
-ORDER BY genre, price DESC;
-
--- ── Block 6 — Running total ────────────────────────────────
-
-SELECT
-    order_date::DATE AS order_date,
-    total_amount,
-    SUM(total_amount) OVER (ORDER BY order_date) AS running_total
-FROM bookstore.orders
-ORDER BY order_date
-LIMIT 10;
-
--- ── Block 7 — Running total per customer ───────────────────
-
-SELECT
-    customer_id,
-    order_date::DATE AS order_date,
-    total_amount,
-    SUM(total_amount) OVER (
-        PARTITION BY customer_id ORDER BY order_date
-    ) AS customer_running_total
-FROM bookstore.orders
-ORDER BY customer_id, order_date
-LIMIT 20;
-
--- ── Block 8 — Moving average (3-row window) ────────────────
-
-SELECT
-    order_date::DATE AS order_date,
-    total_amount,
-    ROUND(
-        AVG(total_amount) OVER (
-            ORDER BY order_date
-            ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
-        ),
-        2
-    ) AS moving_avg_3
-FROM bookstore.orders
-ORDER BY order_date
-LIMIT 10;
-
--- ── Block 9 — NTILE quartiles ──────────────────────────────
-
-SELECT
-    title,
-    price,
-    NTILE(4) OVER (ORDER BY price DESC) AS quartile
-FROM bookstore.books
-ORDER BY price DESC;
-
--- ── Block 10 — Named window (WINDOW clause) ────────────────
-
-SELECT
-    title,
-    genre,
-    price,
-    RANK()       OVER w AS rank_in_genre,
-    DENSE_RANK() OVER w AS dense_rank_in_genre,
-    ROUND(AVG(price) OVER w, 2) AS avg_in_genre
-FROM bookstore.books
-WINDOW w AS (PARTITION BY genre ORDER BY price DESC)
-ORDER BY genre, rank_in_genre;
-
--- ── Block 11 — Top-N per group (CTE + ROW_NUMBER) ──────────
-
-WITH ranked AS (
-    SELECT
-        genre,
-        title,
-        price,
-        ROW_NUMBER() OVER (PARTITION BY genre ORDER BY price DESC) AS rn
-    FROM bookstore.books
-)
-SELECT genre, title, price, rn
-FROM ranked
-WHERE rn <= 3
-ORDER BY genre, rn;
-
--- ── Block 12 — Practical: customer order growth ────────────
-
-WITH order_deltas AS (
-    SELECT
-        customer_id,
-        order_id,
-        order_date::DATE AS order_date,
-        total_amount,
-        LAG(total_amount) OVER (PARTITION BY customer_id ORDER BY order_date) AS prev_amount
-    FROM bookstore.orders
-)
-SELECT
-    customer_id,
-    order_id,
-    order_date,
-    total_amount,
-    prev_amount,
-    total_amount - prev_amount AS growth
-FROM order_deltas
-WHERE prev_amount IS NOT NULL
-ORDER BY growth DESC
-LIMIT 10;
