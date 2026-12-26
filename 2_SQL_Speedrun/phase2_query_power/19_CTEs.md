@@ -1,12 +1,3 @@
-# Lesson 19 — CTEs
-
-Delivering both files now. Same style contract.
-
----
-
-## 📄 `phase2_query_power/19_CTEs.md`
-
-```markdown
 # 19. CTEs
 
 > **Prerequisite:** `phase2_query_power/18_Set_Operators.md` — you can combine query results with `UNION`, `INTERSECT`, `EXCEPT`.
